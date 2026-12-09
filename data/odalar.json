@@ -3,120 +3,140 @@
     "oda_no": 101,
     "tip": "Tek Kişilik",
     "kapasite": 1,
-    "gecelik_fiyat": 1200
+    "gecelik_fiyat": 1200,
+    "ozellikler": "Klima"
   },
   {
     "oda_no": 102,
     "tip": "Tek Kişilik",
     "kapasite": 1,
-    "gecelik_fiyat": 1200
+    "gecelik_fiyat": 1200,
+    "ozellikler": "Klima, TV"
   },
   {
     "oda_no": 103,
     "tip": "Tek Kişilik",
     "kapasite": 1,
-    "gecelik_fiyat": 1200
+    "gecelik_fiyat": 1200,
+    "ozellikler": "Klima"
   },
   {
     "oda_no": 104,
     "tip": "Tek Kişilik",
     "kapasite": 1,
-    "gecelik_fiyat": 1200
+    "gecelik_fiyat": 1200,
+    "ozellikler": "Klima, TV"
   },
   {
     "oda_no": 105,
     "tip": "Tek Kişilik",
     "kapasite": 1,
-    "gecelik_fiyat": 1200
+    "gecelik_fiyat": 1200,
+    "ozellikler": "Klima"
   },
   {
     "oda_no": 201,
     "tip": "Çift Kişilik",
     "kapasite": 2,
-    "gecelik_fiyat": 1800
+    "gecelik_fiyat": 1800,
+    "ozellikler": "Klima, TV"
   },
   {
     "oda_no": 202,
     "tip": "Çift Kişilik",
     "kapasite": 2,
-    "gecelik_fiyat": 1800
+    "gecelik_fiyat": 1800,
+    "ozellikler": "Balkon, Klima"
   },
   {
     "oda_no": 203,
     "tip": "Çift Kişilik",
     "kapasite": 2,
-    "gecelik_fiyat": 1800
+    "gecelik_fiyat": 1800,
+    "ozellikler": "Klima, TV"
   },
   {
     "oda_no": 204,
     "tip": "Çift Kişilik",
     "kapasite": 2,
-    "gecelik_fiyat": 1800
+    "gecelik_fiyat": 1800,
+    "ozellikler": "Balkon, Klima"
   },
   {
     "oda_no": 205,
     "tip": "Çift Kişilik",
     "kapasite": 2,
-    "gecelik_fiyat": 1800
+    "gecelik_fiyat": 1800,
+    "ozellikler": "Klima, TV"
   },
   {
     "oda_no": 206,
     "tip": "Çift Kişilik",
     "kapasite": 2,
-    "gecelik_fiyat": 1800
+    "gecelik_fiyat": 1800,
+    "ozellikler": "Balkon, Klima"
   },
   {
     "oda_no": 301,
     "tip": "Aile Odası",
     "kapasite": 4,
-    "gecelik_fiyat": 2800
+    "gecelik_fiyat": 2800,
+    "ozellikler": "Mutfak, Klima"
   },
   {
     "oda_no": 302,
     "tip": "Aile Odası",
     "kapasite": 4,
-    "gecelik_fiyat": 2800
+    "gecelik_fiyat": 2800,
+    "ozellikler": "Balkon, Mutfak"
   },
   {
     "oda_no": 303,
     "tip": "Aile Odası",
     "kapasite": 4,
-    "gecelik_fiyat": 2800
+    "gecelik_fiyat": 2800,
+    "ozellikler": "Mutfak, Klima"
   },
   {
     "oda_no": 304,
     "tip": "Aile Odası",
     "kapasite": 4,
-    "gecelik_fiyat": 2800
+    "gecelik_fiyat": 2800,
+    "ozellikler": "Balkon, Mutfak"
   },
   {
     "oda_no": 305,
     "tip": "Aile Odası",
     "kapasite": 4,
-    "gecelik_fiyat": 2800
+    "gecelik_fiyat": 2800,
+    "ozellikler": "Mutfak, Klima"
   },
   {
     "oda_no": 401,
     "tip": "Suit",
     "kapasite": 3,
-    "gecelik_fiyat": 4500
+    "gecelik_fiyat": 4500,
+    "ozellikler": "Jakuzi, Balkon"
   },
   {
     "oda_no": 402,
     "tip": "Suit",
     "kapasite": 3,
-    "gecelik_fiyat": 4500
+    "gecelik_fiyat": 4500,
+    "ozellikler": "Jakuzi, Deniz manzarası"
   },
   {
     "oda_no": 403,
     "tip": "Suit",
     "kapasite": 3,
-    "gecelik_fiyat": 4500
+    "gecelik_fiyat": 4500,
+    "ozellikler": "Jakuzi, Balkon"
   },
   {
     "oda_no": 404,
     "tip": "Suit",
     "kapasite": 3,
-    "gecelik_fiyat": 4500
+    "gecelik_fiyat": 4500,
+    "ozellikler": "Jakuzi, Deniz manzarası"
   }
 ]

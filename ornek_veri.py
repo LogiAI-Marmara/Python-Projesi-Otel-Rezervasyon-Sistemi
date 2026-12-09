@@ -58,8 +58,14 @@ def eposta_uret(ad, soyad):
     return f"{ad}.{soyad}".translate(TR_HARF).lower() + "@ornek.com"
 
 
+OZELLIKLER = {"Tek Kişilik": ["Klima, TV", "Klima"],
+              "Çift Kişilik": ["Balkon, Klima", "Klima, TV"],
+              "Aile Odası": ["Balkon, Mutfak", "Mutfak, Klima"],
+              "Suit": ["Jakuzi, Deniz manzarası", "Jakuzi, Balkon"]}
+
+
 def odalari_uret():
-    return [Oda(no, tip, kap, fiyat)
+    return [Oda(no, tip, kap, fiyat, OZELLIKLER[tip][no % 2])
             for numaralar, tip, kap, fiyat in ODA_GRUPLARI for no in numaralar]
 
 

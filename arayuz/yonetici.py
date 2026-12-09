@@ -1,4 +1,4 @@
-"""Yönetici paneli (klasik ttk): giriş penceresi ve Odalar / Rezervasyonlar / Raporlar sekmeleri.
+"""Yönetici paneli (taslak: Seçenek 1, klasik ttk): giriş penceresi ve Odalar / Rezervasyonlar / Raporlar sekmeleri.
 
 Uyarılar alttaki şeritte kırmızı, bilgi mesajları gri gösterilir.
 """
@@ -17,23 +17,24 @@ class GirisPenceresi(tk.Toplevel):
         super().__init__(uyg)
         self.uyg, self.basarili = uyg, basarili
         self.title("Yönetici Girişi")
+        self.configure(bg=s.Y_ZEMIN)
         self.resizable(False, False)
         self.transient(uyg)
-        f = ttk.Frame(self, padding=18)
+        f = ttk.Frame(self, padding=(22, 18))
         f.pack(fill="both", expand=True)
         ttk.Label(f, text="Otel Rezervasyon – Yönetici", font="AraBaslik").grid(
-            row=0, column=0, columnspan=2, sticky="w", pady=(0, 12))
+            row=0, column=0, columnspan=2, sticky="w", pady=(0, 10))
         self.kullanici, self.sifre = tk.StringVar(), tk.StringVar()
-        ttk.Label(f, text="Kullanıcı adı").grid(row=1, column=0, sticky="w", pady=4)
+        ttk.Label(f, text="Kullanıcı adı").grid(row=1, column=0, sticky="w", pady=6)
         ilk = ttk.Entry(f, textvariable=self.kullanici, width=26)
-        ilk.grid(row=1, column=1, pady=4)
-        ttk.Label(f, text="Şifre").grid(row=2, column=0, sticky="w", pady=4)
-        ttk.Entry(f, textvariable=self.sifre, width=26, show="•").grid(row=2, column=1, pady=4)
-        self.hata = ttk.Label(f, text="", foreground=s.UYARI_METIN)
+        ilk.grid(row=1, column=1, pady=6, padx=(24, 0))
+        ttk.Label(f, text="Şifre").grid(row=2, column=0, sticky="w", pady=6)
+        ttk.Entry(f, textvariable=self.sifre, width=26, show="•").grid(row=2, column=1, pady=6, padx=(24, 0))
+        self.hata = ttk.Label(f, text="", style="Hata.TLabel")
         self.hata.grid(row=3, column=0, columnspan=2, sticky="w", pady=(6, 0))
         dugmeler = ttk.Frame(f)
-        dugmeler.grid(row=4, column=0, columnspan=2, sticky="e", pady=(12, 0))
-        ttk.Button(dugmeler, text="Vazgeç", command=self.destroy).pack(side="left", padx=6)
+        dugmeler.grid(row=4, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        ttk.Button(dugmeler, text="Vazgeç", command=self.destroy).pack(side="left", padx=8)
         ttk.Button(dugmeler, text="Giriş", command=self.giris, default="active").pack(side="left")
         self.bind("<Return>", lambda e: self.giris())
         self.bind("<Escape>", lambda e: self.destroy())
@@ -52,9 +53,9 @@ class GirisPenceresi(tk.Toplevel):
         self.basarili()
 
 
-class YoneticiPaneli(ttk.Frame):
+class YoneticiPaneli(tk.Frame):
     def __init__(self, uyg):
-        super().__init__(uyg, padding=(8, 6, 8, 0))
+        super().__init__(uyg, bg=s.Y_ZEMIN)
         self.uyg, self.otel = uyg, uyg.otel
 
         menu = tk.Menu(uyg)
@@ -64,33 +65,37 @@ class YoneticiPaneli(ttk.Frame):
         dosya.add_command(label="Programı Kapat", command=uyg.destroy)
         menu.add_cascade(label="Dosya", menu=dosya, underline=0)
         menu.add_command(label="Odalar", underline=0, command=lambda: self.defter.select(0))
-        menu.add_command(label="Rezervasyonlar", underline=0, command=lambda: self.defter.select(1))
-        menu.add_command(label="Raporlar", underline=1, command=lambda: self.defter.select(2))
+        menu.add_command(label="Raporlar", underline=0, command=lambda: self.defter.select(2))
+        menu.add_command(label="Çıkış Yap", command=uyg.acilis)
         uyg.config(menu=menu)
 
-        ust = ttk.Frame(self)
-        ust.pack(fill="x")
-        ttk.Button(ust, text="Çıkış Yap", command=uyg.acilis).pack(side="right")
-        self.durum = tk.Label(self, anchor="w", padx=8, pady=5)
-        self.normal_zemin = self.durum.cget("bg")
-        self.durum.pack(side="bottom", fill="x", pady=(4, 6))
+        self.durum_cizgi = tk.Frame(self, height=2, bg="#d0d0d0")
+        self.durum = tk.Label(self, anchor="w", padx=12, pady=5)
+        self.durum.pack(side="bottom", fill="x")
+        self.durum_cizgi.pack(side="bottom", fill="x")
         self.defter = ttk.Notebook(self)
-        self.defter.pack(fill="both", expand=True, pady=(4, 0))
+        self.defter.pack(fill="both", expand=True, padx=12, pady=(10, 10))
         self.sekmeler = [OdalarSekmesi(self.defter, self), RezervasyonlarSekmesi(self.defter, self),
                          RaporlarSekmesi(self.defter, self)]
         for sekme, ad in zip(self.sekmeler, ["Odalar", "Rezervasyonlar", "Raporlar"]):
             self.defter.add(sekme, text=ad)
         # Bir sekmedeki değişiklik (oda silme, iptal) diğerine geçince görünsün
-        self.defter.bind("<<NotebookTabChanged>>",
-                         lambda e: self.sekmeler[self.defter.index("current")].yenile())
+        self.defter.bind("<<NotebookTabChanged>>", lambda e: self._sekme_degisti())
         self.mesaj(f"Giriş yapıldı. {len(self.otel.odalar)} oda, "
                    f"{len(self.otel.aktif_rezervasyonlar())} aktif rezervasyon yüklendi.")
 
+    def _sekme_degisti(self):
+        sekme = self.sekmeler[self.defter.index("current")]
+        sekme.yenile()
+        self.mesaj(sekme.durum_metni)
+
     def mesaj(self, metin, hata=False):
         if hata:
-            self.durum.config(text="Uyarı: " + metin, bg=s.UYARI_ZEMIN, fg=s.UYARI_METIN)
+            self.durum.config(text="Uyarı: " + metin, bg=s.UYARI_ZEMIN, fg=s.UYARI_METIN, font="Kalin")
+            self.durum_cizgi.config(bg=s.UYARI_CIZGI)
         else:
-            self.durum.config(text=metin, bg=self.normal_zemin, fg=s.BILGI_METIN)
+            self.durum.config(text=metin, bg=s.Y_ZEMIN, fg="#1a1a1a", font="Normal")
+            self.durum_cizgi.config(bg="#d0d0d0")
 
     def calistir(self, islem, basari_mesaji):
         """islem() ValueError fırlatırsa kırmızı uyarı; yoksa gri bilgi ve tüm sekmeler yenilenir."""
@@ -108,75 +113,82 @@ class YoneticiPaneli(ttk.Frame):
 # ---------------------------------------------------------------- Odalar
 
 class OdalarSekmesi(ttk.Frame):
+    durum_metni = ""
+
     def __init__(self, defter, panel):
-        super().__init__(defter, padding=10)
+        super().__init__(defter, padding=12)
         self.panel, self.otel = panel, panel.otel
 
         filtre = ttk.Frame(self)
-        filtre.pack(fill="x", pady=(0, 6))
+        filtre.pack(fill="x", pady=(0, 10))
         ttk.Label(filtre, text="Tip").pack(side="left")
         self.tip_filtre = ttk.Combobox(filtre, values=["Hepsi"] + ODA_TIPLERI, state="readonly", width=14)
         self.tip_filtre.set("Hepsi")
-        self.tip_filtre.pack(side="left", padx=(4, 12))
+        self.tip_filtre.pack(side="left", padx=(6, 12))
         self.tip_filtre.bind("<<ComboboxSelected>>", lambda e: self.yenile())
         ttk.Label(filtre, text="Ara").pack(side="left")
         self.ara = tk.StringVar()
         self.ara.trace_add("write", lambda *_: self.yenile())
-        ttk.Entry(filtre, textvariable=self.ara, width=18).pack(side="left", padx=4)
+        ttk.Entry(filtre, textvariable=self.ara, width=18).pack(side="left", padx=6)
         self.sayi = ttk.Label(filtre, style="Soluk.TLabel")
         self.sayi.pack(side="right")
 
         cerceve, self.agac = s.tablo(self, [
-            ("no", "Oda No", 90, "center"), ("tip", "Tip", 200, "w"), ("kap", "Kapasite", 90, "center"),
-            ("fiyat", "Gecelik Fiyat", 130, "e"), ("rez", "Aktif Rez.", 100, "center")], yukseklik=9)
+            ("no", "Oda No", 100), ("tip", "Tip", 130), ("kap", "Kapasite", 110),
+            ("fiyat", "Gecelik Fiyat", 150), ("ozellik", "Özellikler", 260), ("rez", "Aktif Rez.", 120)],
+            yukseklik=10)
         cerceve.pack(fill="both", expand=True)
         self.agac.bind("<<TreeviewSelect>>", lambda e: self.secildi())
 
-        self.form = ttk.LabelFrame(self, text="Oda Bilgileri", padding=(12, 6))
-        self.form.pack(fill="x", pady=(10, 0))
-        self.v = {ad: tk.StringVar() for ad in ("no", "tip", "kap", "fiyat")}
-        for i, (ad, baslik) in enumerate([("no", "Oda No"), ("tip", "Tip"), ("kap", "Kapasite"),
-                                          ("fiyat", "Gecelik (TL)")]):
-            ttk.Label(self.form, text=baslik).grid(row=0, column=i * 2, sticky="w", padx=(0 if i == 0 else 14, 4))
+        self.form = ttk.LabelFrame(self, text="Oda Bilgileri", padding=(12, 4, 12, 10))
+        self.form.pack(fill="x", pady=(14, 0))
+        self.v = {ad: tk.StringVar() for ad in ("no", "tip", "kap", "fiyat", "ozellik")}
+        for i, (ad, baslik, genislik) in enumerate([("no", "Oda No", 8), ("tip", "Tip", 13), ("kap", "Kapasite", 6),
+                                                    ("fiyat", "Gecelik (TL)", 10), ("ozellik", "Özellikler", 15)]):
+            ttk.Label(self.form, text=baslik).grid(row=0, column=i, sticky="w", padx=(0, 10))
             if ad == "tip":
-                w = ttk.Combobox(self.form, textvariable=self.v[ad], values=ODA_TIPLERI, state="readonly", width=14)
+                w = ttk.Combobox(self.form, textvariable=self.v[ad], values=ODA_TIPLERI, state="readonly",
+                                 width=genislik)
             elif ad == "kap":
-                w = ttk.Spinbox(self.form, textvariable=self.v[ad], from_=1, to=10, width=6)
+                w = ttk.Spinbox(self.form, textvariable=self.v[ad], from_=1, to=10, width=genislik)
             else:
-                w = ttk.Entry(self.form, textvariable=self.v[ad], width=10)
-            w.grid(row=0, column=i * 2 + 1, sticky="w")
+                w = ttk.Entry(self.form, textvariable=self.v[ad], width=genislik)
+            w.grid(row=1, column=i, sticky="w", padx=(0, 10))
+        self.form.columnconfigure(5, weight=1)
         dugmeler = ttk.Frame(self.form)
-        dugmeler.grid(row=1, column=0, columnspan=8, sticky="w", pady=(10, 2))
-        for metin, komut in [("Ekle", self.ekle), ("Güncelle", self.guncelle), ("Sil", self.sil),
-                             ("Temizle", self.temizle)]:
-            ttk.Button(dugmeler, text=metin, command=komut).pack(side="left", padx=(0, 6))
+        dugmeler.grid(row=1, column=6, sticky="e")
+        for metin, komut, stil in [("Ekle", self.ekle, "TButton"), ("Güncelle", self.guncelle, "TButton"),
+                                   ("Sil", self.sil, "Tehlike.TButton"), ("Temizle", self.temizle, "TButton")]:
+            ttk.Button(dugmeler, text=metin, command=komut, style=stil).pack(side="left", padx=(6, 0))
         self.yenile()
 
     def yenile(self):
         tip, ara = self.tip_filtre.get(), self.ara.get().strip().lower()
         aktif = Counter(r.oda_no for r in self.otel.aktif_rezervasyonlar())
         odalar = [o for o in self.otel.odalar
-                  if (tip == "Hepsi" or o.tip == tip) and (ara in str(o.oda_no) or ara in o.tip.lower())]
+                  if (tip == "Hepsi" or o.tip == tip)
+                  and (ara in str(o.oda_no) or ara in o.tip.lower() or ara in o.ozellikler.lower())]
         secili = self.agac.selection()
         self.agac.delete(*self.agac.get_children())
         for o in odalar:
             self.agac.insert("", "end", iid=str(o.oda_no), values=(
-                o.oda_no, o.tip, o.kapasite, s.para(o.gecelik_fiyat), aktif[o.oda_no]))
+                o.oda_no, o.tip, o.kapasite, s.para(o.gecelik_fiyat), o.ozellikler, aktif[o.oda_no]))
         if secili and self.agac.exists(secili[0]):
             self.agac.selection_set(secili[0])
-        self.sayi.config(text=f"{len(odalar)} / {len(self.otel.odalar)} oda")
+        self.sayi.config(text=f"{len(odalar)} oda")
 
     def secildi(self):
         secili = self.agac.selection()
         if not secili:
             return
         o = self.otel.oda_bul(secili[0])
-        for ad, deger in zip(("no", "tip", "kap", "fiyat"), (o.oda_no, o.tip, o.kapasite, o.gecelik_fiyat)):
+        for ad, deger in zip(("no", "tip", "kap", "fiyat", "ozellik"),
+                             (o.oda_no, o.tip, o.kapasite, o.gecelik_fiyat, o.ozellikler)):
             self.v[ad].set(deger)
         self.form.config(text=f"Oda Bilgileri (seçili: {o.oda_no})")
 
     def _alanlar(self):
-        return [self.v[ad].get() for ad in ("no", "tip", "kap", "fiyat")]
+        return [self.v[ad].get() for ad in ("no", "tip", "kap", "fiyat", "ozellik")]
 
     def ekle(self):
         if self.panel.calistir(lambda: self.otel.oda_ekle(*self._alanlar()),
@@ -191,6 +203,9 @@ class OdalarSekmesi(ttk.Frame):
         no = self.v["no"].get().strip()
         if not no:
             self.panel.mesaj("Silmek için listeden bir oda seçin.", hata=True)
+            return
+        if any(str(r.oda_no) == no for r in self.otel.aktif_rezervasyonlar()):
+            self.panel.mesaj(f"{no} numaralı odanın aktif rezervasyonu var, silinemez.", hata=True)
             return
         if not messagebox.askyesno("Oda sil", f"{no} numaralı oda silinsin mi?", parent=self):
             return
@@ -208,48 +223,48 @@ class OdalarSekmesi(ttk.Frame):
 
 class RezervasyonlarSekmesi(ttk.Frame):
     def __init__(self, defter, panel):
-        super().__init__(defter, padding=10)
+        super().__init__(defter, padding=12)
         self.panel, self.otel = panel, panel.otel
+        self.durum_metni = ""
 
         filtre = ttk.Frame(self)
-        filtre.pack(fill="x", pady=(0, 6))
+        filtre.pack(fill="x", pady=(0, 10))
         ttk.Label(filtre, text="Durum").pack(side="left")
-        self.durum = ttk.Combobox(filtre, values=["Hepsi", "Aktif", "İptal"], state="readonly", width=8)
+        self.durum = ttk.Combobox(filtre, values=["Hepsi", "Aktif", "İptal"], state="readonly", width=12)
         self.durum.set("Hepsi")
-        self.durum.pack(side="left", padx=(4, 12))
-        self.durum.bind("<<ComboboxSelected>>", lambda e: self.yenile())
+        self.durum.pack(side="left", padx=(6, 12))
+        self.durum.bind("<<ComboboxSelected>>", lambda e: self._filtrele())
         ttk.Label(filtre, text="Ara").pack(side="left")
         self.ara = tk.StringVar()
         ara = ttk.Entry(filtre, textvariable=self.ara, width=20)
-        ara.pack(side="left", padx=4)
-        ara.bind("<Return>", lambda e: self.yenile())
-        ttk.Button(filtre, text="Filtrele", command=self.yenile).pack(side="left", padx=4)
-        for metin, komut in [("Rezervasyonu İptal Et", self.iptal), ("Güncelle", self.guncelle),
-                             ("Detay", self.detay)]:
-            ttk.Button(filtre, text=metin, command=komut).pack(side="right", padx=(6, 0))
+        ara.pack(side="left", padx=6)
+        ara.bind("<Return>", lambda e: self._filtrele())
+        ttk.Button(filtre, text="Filtrele", command=self._filtrele).pack(side="left", padx=6)
+        for metin, komut, stil in [("Rezervasyonu İptal Et", self.iptal, "Tehlike.TButton"),
+                                   ("Güncelle", self.guncelle, "TButton"), ("Detay", self.detay, "TButton")]:
+            ttk.Button(filtre, text=metin, command=komut, style=stil).pack(side="right", padx=(8, 0))
 
-        govde = ttk.Frame(self)
-        govde.pack(fill="both", expand=True)
-        cerceve, self.agac = s.tablo(govde, [
-            ("no", "Rez. No", 70, "center"), ("musteri", "Müşteri", 150, "w"), ("oda", "Oda", 50, "center"),
-            ("giris", "Giriş", 90, "center"), ("cikis", "Çıkış", 90, "center"), ("gece", "Gece", 45, "center"),
-            ("tutar", "Tutar", 90, "e"), ("durum", "Durum", 70, "center")], yukseklik=12)
-        cerceve.pack(side="left", fill="both", expand=True)
-        self.agac.tag_configure("iptal", foreground=s.UYARI_METIN)
-        self.agac.bind("<Double-1>", lambda e: self.detay())
-
-        ozet = ttk.LabelFrame(govde, text="Özet", padding=10)
-        ozet.pack(side="right", fill="y", padx=(10, 0))
+        ozet = ttk.LabelFrame(self, text="Özet", padding=(12, 4, 12, 8))
+        ozet.pack(side="bottom", fill="x", pady=(14, 0))
         self.ozet = {}
-        for i, (ad, baslik) in enumerate([("oda", "Toplam oda:"), ("dolu", "Bugün dolu:"),
-                                          ("doluluk", "Doluluk:"), ("aktif", "Aktif rezervasyon:"),
-                                          ("gelir", "Toplam gelir\n(iptaller hariç):")]):
-            ttk.Label(ozet, text=baslik).grid(row=i, column=0, sticky="nw", pady=3)
+        for ad, baslik in [("oda", "Toplam oda:"), ("dolu", "Bugün dolu:"), ("doluluk", "Doluluk:"),
+                           ("aktif", "Aktif rezervasyon:"), ("gelir", "Toplam gelir (iptaller hariç):")]:
+            ttk.Label(ozet, text=baslik).pack(side="left")
             self.ozet[ad] = ttk.Label(ozet, style="Kalin.TLabel")
-            self.ozet[ad].grid(row=i, column=1, sticky="ne", padx=(12, 0), pady=3)
-        self.alt = ttk.Label(self, style="Soluk.TLabel")
-        self.alt.pack(anchor="w", pady=(6, 0))
+            self.ozet[ad].pack(side="left", padx=(4, 30))
+
+        cerceve, self.agac = s.tablo(self, [
+            ("no", "Rez. No", 90), ("musteri", "Müşteri", 160), ("oda", "Oda", 70), ("giris", "Giriş", 130),
+            ("cikis", "Çıkış", 130), ("gece", "Gece", 70), ("tutar", "Tutar", 110), ("durum", "Durum", 90)],
+            yukseklik=10)
+        cerceve.pack(fill="both", expand=True)
+        self.agac.tag_configure("iptal", foreground=s.PASIF_SATIR)
+        self.agac.bind("<Double-1>", lambda e: self.detay())
         self.yenile()
+
+    def _filtrele(self):
+        self.yenile()
+        self.panel.mesaj(self.durum_metni)
 
     def yenile(self):
         durum = self.durum.get()
@@ -265,7 +280,7 @@ class RezervasyonlarSekmesi(ttk.Frame):
         if secili and self.agac.exists(secili[0]):
             self.agac.selection_set(secili[0])
             self.agac.see(secili[0])
-        self.alt.config(text=f"{len(rezler)} kayıt listelendi · veriler: rezervasyonlar.json")
+        self.durum_metni = f"{len(rezler)} kayıt listelendi · veriler: rezervasyonlar.json"
         self.ozet["oda"].config(text=len(self.otel.odalar))
         self.ozet["dolu"].config(text=len(self.otel.dolu_odalar()))
         self.ozet["doluluk"].config(text=s.yuzde(self.otel.doluluk_orani()))
@@ -296,6 +311,7 @@ class RezervasyonlarSekmesi(ttk.Frame):
             f"Tarihler: {s.tarih(r.giris)} → {s.tarih(r.cikis)} ({r.gece_sayisi} gece)",
             f"Tutar: {s.para(r.toplam_ucret)}",
             f"Ödeme: {odeme}",
+            f"Not: {r.notu or '-'}",
             f"Durum: {r.durum}"]), parent=self)
 
     def guncelle(self):
@@ -320,9 +336,10 @@ class GuncellePenceresi(tk.Toplevel):
         super().__init__(sekme)
         self.sekme, self.rez = sekme, rez
         self.title(f"Rezervasyon Güncelle – {rez.rez_no}")
+        self.configure(bg=s.Y_ZEMIN)
         self.resizable(False, False)
         self.transient(sekme.winfo_toplevel())
-        f = ttk.Frame(self, padding=16)
+        f = ttk.Frame(self, padding=18)
         f.pack()
         ttk.Label(f, text=f"{rez.rez_no} · {rez.ad} {rez.soyad}", font="AraBaslik").grid(
             row=0, column=0, columnspan=2, sticky="w", pady=(0, 10))
@@ -331,19 +348,19 @@ class GuncellePenceresi(tk.Toplevel):
         odalar = [o.oda_no for o in sekme.otel.odalar]
         for i, (ad, baslik) in enumerate([("oda", "Oda No"), ("giris", "Giriş (GG.AA.YYYY)"),
                                           ("cikis", "Çıkış (GG.AA.YYYY)"), ("kisi", "Kişi sayısı")]):
-            ttk.Label(f, text=baslik).grid(row=i + 1, column=0, sticky="w", pady=3)
+            ttk.Label(f, text=baslik).grid(row=i + 1, column=0, sticky="w", pady=4)
             if ad == "oda":
                 w = ttk.Combobox(f, textvariable=self.v[ad], values=odalar, width=14)
             else:
                 w = ttk.Entry(f, textvariable=self.v[ad], width=16)
-            w.grid(row=i + 1, column=1, sticky="w", padx=(10, 0), pady=3)
+            w.grid(row=i + 1, column=1, sticky="w", padx=(14, 0), pady=4)
         ttk.Label(f, text="Ücret yeni oda ve tarihlere göre yeniden hesaplanır.", style="Soluk.TLabel").grid(
             row=5, column=0, columnspan=2, sticky="w", pady=(6, 0))
-        self.hata = ttk.Label(f, foreground=s.UYARI_METIN, wraplength=300)
+        self.hata = ttk.Label(f, style="Hata.TLabel", wraplength=320)
         self.hata.grid(row=6, column=0, columnspan=2, sticky="w", pady=(4, 0))
         d = ttk.Frame(f)
         d.grid(row=7, column=0, columnspan=2, sticky="e", pady=(10, 0))
-        ttk.Button(d, text="Vazgeç", command=self.destroy).pack(side="left", padx=6)
+        ttk.Button(d, text="Vazgeç", command=self.destroy).pack(side="left", padx=8)
         ttk.Button(d, text="Kaydet", command=self.kaydet, default="active").pack(side="left")
         self.bind("<Return>", lambda e: self.kaydet())
         self.bind("<Escape>", lambda e: self.destroy())
@@ -365,31 +382,31 @@ class GuncellePenceresi(tk.Toplevel):
 
 class RaporlarSekmesi(ttk.Frame):
     def __init__(self, defter, panel):
-        super().__init__(defter, padding=10)
+        super().__init__(defter, padding=12)
         self.panel, self.otel = panel, panel.otel
+        self.durum_metni = ""
         bugun = self.otel.bugun
         ay_sonu = (bugun.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
 
-        donem = ttk.LabelFrame(self, text="Dönem", padding=(10, 6))
+        donem = ttk.LabelFrame(self, text="Dönem", padding=(12, 4, 12, 10))
         donem.pack(fill="x")
         self.bas = tk.StringVar(value=s.tarih(bugun.replace(day=1)))
         self.bit = tk.StringVar(value=s.tarih(ay_sonu))
         ttk.Label(donem, text="Başlangıç").pack(side="left")
-        ttk.Entry(donem, textvariable=self.bas, width=12).pack(side="left", padx=(4, 12))
+        ttk.Entry(donem, textvariable=self.bas, width=12).pack(side="left", padx=(6, 14))
         ttk.Label(donem, text="Bitiş").pack(side="left")
-        ttk.Entry(donem, textvariable=self.bit, width=12).pack(side="left", padx=(4, 12))
-        ttk.Button(donem, text="Hesapla", command=self.yenile).pack(side="left")
-        ttk.Label(donem, text="(GG.AA.YYYY, iki gün de dahil)", style="Soluk.TLabel").pack(side="left", padx=10)
+        ttk.Entry(donem, textvariable=self.bit, width=12).pack(side="left", padx=(6, 14))
+        ttk.Button(donem, text="Hesapla", command=self._hesapla).pack(side="left")
 
         kartlar = ttk.Frame(self)
-        kartlar.pack(fill="x", pady=10)
+        kartlar.pack(fill="x", pady=14)
         self.kart = {}
         for i, (ad, baslik) in enumerate([("gelir", "Toplam Gelir"), ("bugun", "Bugünkü Doluluk"),
                                           ("donem", "Dönem Doluluğu"), ("rez", "Rezervasyon"),
                                           ("iptal", "İptal")]):
-            k = ttk.LabelFrame(kartlar, text=baslik, padding=(10, 4))
-            k.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 8, 0))
-            kartlar.columnconfigure(i, weight=1)
+            k = ttk.LabelFrame(kartlar, text=baslik, padding=(12, 2, 12, 8))
+            k.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 10, 0))
+            kartlar.columnconfigure(i, weight=1, uniform="k")
             deger = ttk.Label(k, style="Buyuk.TLabel")
             deger.pack(anchor="w")
             alt = ttk.Label(k, style="Soluk.TLabel")
@@ -397,21 +414,22 @@ class RaporlarSekmesi(ttk.Frame):
             self.kart[ad] = (deger, alt)
 
         cerceve, self.agac = s.tablo(self, [
-            ("tip", "Oda Tipi", 200, "w"), ("oda", "Oda Sayısı", 110, "center"),
-            ("gece", "Dolu Gece", 110, "center"), ("doluluk", "Doluluk", 110, "center"),
-            ("gelir", "Gelir", 140, "e")], yukseklik=7)
+            ("tip", "Oda Tipi", 190), ("oda", "Oda Sayısı", 200), ("gece", "Dolu Gece", 200),
+            ("doluluk", "Doluluk", 150), ("gelir", "Gelir", 190)], yukseklik=8)
         cerceve.pack(fill="both", expand=True)
-        self.agac.tag_configure("toplam", font="Kalin")
-        self.alt = ttk.Label(self, style="Soluk.TLabel")
-        self.alt.pack(anchor="w", pady=(6, 0))
+        self.agac.tag_configure("toplam", font="Kalin", background=s.Y_BASLIK)
         self.yenile()
+
+    def _hesapla(self):
+        if self.yenile():
+            self.panel.mesaj(self.durum_metni)
 
     def yenile(self):
         try:
             r = self.otel.donem_raporu(self.bas.get(), self.bit.get())
         except ValueError as e:
             self.panel.mesaj(str(e), hata=True)
-            return
+            return False
         bugun = self.otel.bugun
         self.kart["gelir"][0].config(text=s.para(r["gelir"]))
         self.kart["gelir"][1].config(text="iptaller hariç")
@@ -431,5 +449,5 @@ class RaporlarSekmesi(ttk.Frame):
                                                 s.yuzde(t["doluluk"]), s.para(t["gelir"])))
         self.agac.insert("", "end", tags=("toplam",), values=(
             "Toplam", len(self.otel.odalar), r["dolu_gece"], s.yuzde(r["doluluk"]), s.para(r["gelir"])))
-        self.alt.config(text=f"{self.bas.get()} – {self.bit.get()} dönemiyle kesişen rezervasyonlar · "
-                             f"Rapor {datetime.now():%d.%m.%Y %H:%M} tarihinde hesaplandı")
+        self.durum_metni = f"Rapor {datetime.now():%d.%m.%Y %H:%M} tarihinde hesaplandı"
+        return True

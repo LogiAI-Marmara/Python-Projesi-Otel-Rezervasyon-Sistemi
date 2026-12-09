@@ -33,7 +33,3 @@ python main.py
 
 Arayüz hiçbir kuralı kendisi kontrol etmez: `Otel` metotlarını çağırır, gelen `ValueError` mesajını gösterir.
 Linux'ta Tkinter yoksa: `sudo apt install python3-tk`.
-
-## Ekran görüntüleri
-
-`ekran-goruntuleri/` klasöründe.

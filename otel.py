@@ -160,7 +160,7 @@ class Otel:
         return f"R{en_buyuk + 1:04d}"
 
     def rezervasyon_olustur(self, ad, soyad, telefon, eposta, adres, oda_no, giris, cikis,
-                            kisi, kart):
+                            kisi, kart, notu=""):
         """adres: {"adres", "il", "ilce", "posta_kodu", "ulke"}  ("adres" = açık adres satırı)
         kart:  {"saglayici", "kart_no", "skt", "cvv"} — sadece ödeme için kullanılır, kaydedilmez.
         """
@@ -179,7 +179,8 @@ class Otel:
                                kart.get("skt", ""), kart.get("cvv", ""), ucret)
 
         rez = Rezervasyon(self.yeni_rez_no(), ad, soyad, telefon, oda.oda_no,
-                          giris, cikis, kisi, ucret, eposta=eposta, adres=adres, odeme=odeme)
+                          giris, cikis, kisi, ucret, eposta=eposta, adres=adres, odeme=odeme,
+                          notu=str(notu).strip())
         self.rezervasyonlar.append(rez)
         self.kaydet()
         return rez
@@ -271,17 +272,17 @@ class Otel:
             raise ValueError("Geçerli bir oda tipi seçin.")
         return tip, pozitif_tam_sayi(kapasite, "Kapasite"), pozitif_sayi(fiyat, "Fiyat")
 
-    def oda_ekle(self, oda_no, tip, kapasite, fiyat):
+    def oda_ekle(self, oda_no, tip, kapasite, fiyat, ozellikler=""):
         oda_no = pozitif_tam_sayi(oda_no, "Oda numarası")
         if any(o.oda_no == oda_no for o in self.odalar):
             raise ValueError(f"{oda_no} numaralı oda zaten var.")
-        oda = Oda(oda_no, *self._oda_alanlari(tip, kapasite, fiyat))
+        oda = Oda(oda_no, *self._oda_alanlari(tip, kapasite, fiyat), str(ozellikler).strip())
         self.odalar.append(oda)
         self.odalar.sort(key=lambda o: o.oda_no)
         self.kaydet()
         return oda
 
-    def oda_guncelle(self, oda_no, tip, kapasite, fiyat):
+    def oda_guncelle(self, oda_no, tip, kapasite, fiyat, ozellikler=""):
         # Fiyat değişikliği mevcut rezervasyonların ücretini değiştirmez (alındığı fiyattan kalır).
         oda = self.oda_bul(oda_no)
         tip, kapasite, fiyat = self._oda_alanlari(tip, kapasite, fiyat)
@@ -291,6 +292,7 @@ class Otel:
             raise ValueError(f"Bu odada {en_kalabalik} kişilik aktif rezervasyon var, "
                              f"kapasite bundan az olamaz.")
         oda.tip, oda.kapasite, oda.gecelik_fiyat = tip, kapasite, fiyat
+        oda.ozellikler = str(ozellikler).strip()
         self.kaydet()
         return oda
 

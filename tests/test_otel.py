@@ -219,7 +219,8 @@ class OtelTesti(unittest.TestCase):
             self.otel.donem_raporu("10.11.2026", "01.11.2026")
 
     def test_oda_yonetimi(self):
-        self.otel.oda_ekle("106", "Tek Kişilik", "1", "1300")
+        self.otel.oda_ekle("106", "Tek Kişilik", "1", "1300", " Klima ")
+        self.assertEqual(self.otel.oda_bul(106).ozellikler, "Klima")
         with self.assertRaisesRegex(ValueError, "zaten var"):
             self.otel.oda_ekle(101, "Tek Kişilik", 1, 1200)
         with self.assertRaisesRegex(ValueError, "Fiyat"):
@@ -236,6 +237,9 @@ class OtelTesti(unittest.TestCase):
         yeni = Otel(self.klasor, bugun=BUGUN)
         self.assertEqual(yeni.rezervasyon_bul("R0001").toplam_ucret, 9000)
         self.assertFalse(yeni.oda_uygun_mu(201, d(12), d(13)))
+        r = self.otel.rezervasyon_olustur("Can", "Ak", "05321234568", "c@a.com", ADRES, 201, d(20), d(21), 1,
+                                          KART, notu=" Geç giriş ")
+        self.assertEqual(Otel(self.klasor, bugun=BUGUN).rezervasyon_bul(r.rez_no).notu, "Geç giriş")
 
     def test_admin(self):
         self.assertTrue(self.otel.admin_dogrula("admin", "admin123"))
