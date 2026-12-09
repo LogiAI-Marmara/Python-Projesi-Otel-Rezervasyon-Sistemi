@@ -385,7 +385,7 @@ class Sihirbaz(tk.Frame):
         if logo:
             parcalar = [kutu, rb, tk.Label(kutu, image=logo, bg="white")]
             parcalar[-1].pack(side="left", padx=(6, 0))
-            if logo.width() < 40:    # sadece simge olan logolarda ad yanına yazılır (iyzico logosu zaten yazı)
+            if ad != "iyzico":      # diğer logolar sadece simge; adı da yaz
                 parcalar.append(tk.Label(kutu, text=ad, bg="white", fg=s.METIN, anchor="w"))
                 parcalar[-1].pack(side="left", padx=(6, 0))
         else:   # logo dosyası yoksa renkli baş harf + ad

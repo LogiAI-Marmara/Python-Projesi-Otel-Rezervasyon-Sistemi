@@ -5,9 +5,10 @@ Uyarılar alttaki şeritte kırmızı, bilgi mesajları gri gösterilir.
 import tkinter as tk
 from collections import Counter
 from datetime import datetime, timedelta
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from modeller import ODA_TIPLERI
+from rapor import excel_raporu_yaz
 
 from . import stil as s
 
@@ -394,6 +395,7 @@ class RaporlarSekmesi(ttk.Frame):
         ttk.Label(donem, text="Bitiş").pack(side="left")
         ttk.Entry(donem, textvariable=self.bit, width=12).pack(side="left", padx=(6, 14))
         ttk.Button(donem, text="Hesapla", command=self._hesapla).pack(side="left")
+        ttk.Button(donem, text="Excel'e Aktar", command=self._excel).pack(side="left", padx=(8, 0))
 
         kartlar = ttk.Frame(self)
         kartlar.pack(fill="x", pady=14)
@@ -420,6 +422,24 @@ class RaporlarSekmesi(ttk.Frame):
     def _hesapla(self):
         if self.yenile():
             self.panel.mesaj(self.durum_metni)
+
+    def _excel(self):
+        try:
+            self.otel.donem_raporu(self.bas.get(), self.bit.get())     # tarihleri önce doğrula
+        except ValueError as e:
+            self.panel.mesaj(str(e), hata=True)
+            return
+        ad = f"otel-raporu-{self.bas.get()}-{self.bit.get()}.xlsx".replace("/", ".")
+        yol = filedialog.asksaveasfilename(parent=self, title="Excel raporunu kaydet", initialfile=ad,
+                                           defaultextension=".xlsx", filetypes=[("Excel dosyası", "*.xlsx")])
+        if not yol:
+            return
+        try:
+            excel_raporu_yaz(self.otel, self.bas.get(), self.bit.get(), yol)
+        except (ValueError, OSError) as e:
+            self.panel.mesaj(f"Rapor kaydedilemedi: {e}", hata=True)
+            return
+        self.panel.mesaj(f"Rapor kaydedildi: {yol}")
 
     def yenile(self):
         try:

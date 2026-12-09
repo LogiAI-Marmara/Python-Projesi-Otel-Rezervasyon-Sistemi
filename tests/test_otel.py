@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import unittest
+import zipfile
 from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -14,6 +15,7 @@ from depo import JsonDepo  # noqa: E402
 from modeller import Rezervasyon  # noqa: E402
 from odeme import Odeme, kart_turu_bul, luhn_gecerli  # noqa: E402
 from otel import Otel, tarihler_cakisiyor_mu, ucret_hesapla  # noqa: E402
+from rapor import excel_raporu_yaz, excel_sayfalari  # noqa: E402
 
 BUGUN = date(2026, 11, 1)
 ADRES = {"adres": "Caferağa Mah. Moda Cad. No:10 D:3", "il": "İstanbul", "ilce": "Kadıköy", "posta_kodu": "34710", "ulke": "Türkiye"}
@@ -217,6 +219,27 @@ class OtelTesti(unittest.TestCase):
         self.assertEqual((cift["oda_sayisi"], cift["dolu_gece"], cift["gelir"]), (1, 3, 5400))
         with self.assertRaises(ValueError):
             self.otel.donem_raporu("10.11.2026", "01.11.2026")
+
+    def test_excel_raporu(self):
+        self.rez(d(10), d(13))
+        iptal = self.rez(d(14), d(16))
+        self.otel.rezervasyon_iptal(iptal.rez_no)
+        sayfalar = {s["ad"]: s for s in excel_sayfalari(self.otel, "01.11.2026", "30.11.2026")}
+        self.assertEqual(list(sayfalar), ["Özet", "Oda Tipleri", "Odalar", "Rezervasyonlar",
+                                          "Günlük Doluluk", "Müşteriler"])
+        self.assertEqual(sayfalar["Oda Tipleri"]["satirlar"][-1][5], 5400)       # Toplam satırı geliri
+        self.assertEqual(sayfalar["Rezervasyonlar"]["gri"], {1})                 # iptal gri
+        self.assertEqual(sayfalar["Rezervasyonlar"]["satirlar"][0][13], "Visa •••• 1111")
+        self.assertEqual(len(sayfalar["Günlük Doluluk"]["satirlar"]), 30)
+        self.assertEqual(sayfalar["Müşteriler"]["satirlar"], [["Ayşe Yılmaz", "05321234567",
+                                                              "ayse@ornek.com", 2, 1, 5400]])
+        yol = os.path.join(self.klasor, "rapor.xlsx")
+        excel_raporu_yaz(self.otel, "01.11.2026", "30.11.2026", yol)
+        with zipfile.ZipFile(yol) as z:
+            self.assertIn("Müşteriler", z.read("xl/workbook.xml").decode())
+            self.assertIn("ayse@ornek.com", z.read("xl/worksheets/sheet4.xml").decode())
+        with self.assertRaises(ValueError):
+            excel_sayfalari(self.otel, "10.11.2026", "01.11.2026")
 
     def test_oda_yonetimi(self):
         self.otel.oda_ekle("106", "Tek Kişilik", "1", "1300", " Klima ")
