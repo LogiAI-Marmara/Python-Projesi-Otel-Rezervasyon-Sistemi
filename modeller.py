@@ -1,0 +1,88 @@
+"""Veri sınıfları: Oda ve Rezervasyon.
+
+Bu sınıflar sadece bilgi tutar. Kurallar (çakışma, kapasite, ücret) otel.py'deki
+Otel sınıfındadır. JSON'a yazarken to_dict, okurken from_dict kullanılır.
+"""
+from datetime import date
+
+ODA_TIPLERI = ["Tek Kişilik", "Çift Kişilik", "Aile Odası", "Suit"]
+AKTIF = "Aktif"
+IPTAL = "İptal"
+
+
+class Oda:
+    def __init__(self, oda_no, tip, kapasite, gecelik_fiyat):
+        self.oda_no = oda_no
+        self.tip = tip
+        self.kapasite = kapasite
+        self.gecelik_fiyat = gecelik_fiyat
+
+    def to_dict(self):
+        return {
+            "oda_no": self.oda_no,
+            "tip": self.tip,
+            "kapasite": self.kapasite,
+            "gecelik_fiyat": self.gecelik_fiyat,
+        }
+
+    @classmethod
+    def from_dict(cls, d):
+        return cls(d["oda_no"], d["tip"], d["kapasite"], d["gecelik_fiyat"])
+
+    def __repr__(self):
+        return f"Oda({self.oda_no}, {self.tip}, {self.kapasite} kişi, {self.gecelik_fiyat} TL)"
+
+
+class Rezervasyon:
+    def __init__(self, rez_no, ad, soyad, telefon, oda_no, giris, cikis,
+                 kisi_sayisi, toplam_ucret, durum=AKTIF, eposta="", adres=None, odeme=None):
+        self.rez_no = rez_no
+        self.ad = ad
+        self.soyad = soyad
+        self.telefon = telefon
+        self.oda_no = oda_no
+        self.giris = giris          # datetime.date
+        self.cikis = cikis          # datetime.date (bu gün konaklamaya dahil değil)
+        self.kisi_sayisi = kisi_sayisi
+        self.toplam_ucret = toplam_ucret
+        self.durum = durum
+        self.eposta = eposta
+        self.adres = adres or {}    # {"adres", "il", "ilce", "posta_kodu", "ulke"}
+        self.odeme = odeme          # {"saglayici", "kart_turu", "son4", "islem_no"}; eski kayıtlarda None
+
+    @property
+    def gece_sayisi(self):
+        return (self.cikis - self.giris).days
+
+    @property
+    def aktif_mi(self):
+        return self.durum == AKTIF
+
+    def to_dict(self):
+        return {
+            "rez_no": self.rez_no,
+            "ad": self.ad,
+            "soyad": self.soyad,
+            "telefon": self.telefon,
+            "oda_no": self.oda_no,
+            "giris": self.giris.isoformat(),   # JSON'da "YYYY-AA-GG" metni
+            "cikis": self.cikis.isoformat(),
+            "kisi_sayisi": self.kisi_sayisi,
+            "toplam_ucret": self.toplam_ucret,
+            "durum": self.durum,
+            "eposta": self.eposta,
+            "adres": self.adres,
+            "odeme": self.odeme,
+        }
+
+    @classmethod
+    def from_dict(cls, d):
+        return cls(d["rez_no"], d["ad"], d["soyad"], d["telefon"], d["oda_no"],
+                   date.fromisoformat(d["giris"]), date.fromisoformat(d["cikis"]),
+                   d["kisi_sayisi"], d["toplam_ucret"], d.get("durum", AKTIF),
+                   # .get: bu alanlar olmayan eski JSON kayıtları da okunabilsin
+                   d.get("eposta", ""), d.get("adres"), d.get("odeme"))
+
+    def __repr__(self):
+        return (f"Rezervasyon({self.rez_no}, oda {self.oda_no}, "
+                f"{self.giris} - {self.cikis}, {self.durum})")
