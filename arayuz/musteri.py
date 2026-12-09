@@ -325,9 +325,6 @@ class Sihirbaz(tk.Frame):
         ust = tk.Frame(self.icerik, bg=s.ZEMIN)
         ust.pack(fill="x", pady=(0, 14))
         s.etiket(ust, "Ödeme", font="Baslik").pack(side="left")
-        tk.Label(ust, text="TEST MODU · gerçek ödeme alınmaz", bg=s.TEST_ZEMIN, fg=s.TEST_METIN,
-                 font="KucukKalin", padx=10, pady=3, highlightthickness=1,
-                 highlightbackground=s.TEST_KENAR).pack(side="left", padx=12)
         govde = tk.Frame(self.icerik, bg=s.ZEMIN)
         govde.pack(fill="x")
 
@@ -413,7 +410,6 @@ class Sihirbaz(tk.Frame):
         c.delete("all")
         _yuvarlak_dikdortgen(c, 2, 2, 328, 194, 16, fill="#1f2a44", outline="")
         c.create_rectangle(22, 22, 64, 52, fill="#d4b15a", outline="")
-        c.create_text(306, 36, text="TEST KARTI", fill="#c9d3e6", anchor="e", font="Kucuk")
         dolu = (rakamlar + "•" * 16)[:16]
         c.create_text(22, 104, anchor="w", fill="white", font="Kart",
                       text="  ".join(dolu[i:i + 4] for i in range(0, 16, 4)))
@@ -475,9 +471,10 @@ class Sihirbaz(tk.Frame):
             ("Rezervasyon No", r.rez_no),
             ("Misafir", f"{r.ad} {r.soyad} · {tel}"),
             ("E-posta", r.eposta),
-            ("Oda", f"{r.oda_no} · {self.oda.tip}"),
+            ("Oda", f"{r.oda_no} · {self.oda.tip} ({self.oda.kapasite} kişilik)"),
+            ("Kişi sayısı", str(r.kisi_sayisi)),
             ("Tarihler", f"{s.tarih(r.giris)} → {s.tarih(r.cikis)} ({r.gece_sayisi} gece)"),
-            ("Ödeme", f"{odeme['kart_turu']} •••• {odeme['son4']} · {odeme['saglayici']} (test)"),
+            ("Ödeme", f"{odeme['kart_turu']} •••• {odeme['son4']} · {odeme['saglayici']}"),
             ("İşlem No", odeme["islem_no"]),
             ("Ödenen", s.para(r.toplam_ucret)),
         ]

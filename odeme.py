@@ -76,5 +76,5 @@ class Odeme:
             "saglayici": saglayici,
             "kart_turu": tur,
             "son4": numara[-4:],
-            "islem_no": "TEST-" + uuid.uuid4().hex[:8].upper(),
+            "islem_no": "ISL-" + uuid.uuid4().hex[:8].upper(),
         }

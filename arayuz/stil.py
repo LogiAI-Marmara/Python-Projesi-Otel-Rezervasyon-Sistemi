@@ -15,9 +15,6 @@ SOLUK = "#4d5a51"
 PASIF = "#e3e8e4"
 CIZGI = "#cdd5cf"
 HATA = "#a3261c"
-TEST_ZEMIN = "#fff6e5"
-TEST_KENAR = "#f0dfb8"
-TEST_METIN = "#6b4a00"
 
 # Yönetici paneli (Seçenek 1, klasik ttk)
 Y_ZEMIN = "#f0f0f0"

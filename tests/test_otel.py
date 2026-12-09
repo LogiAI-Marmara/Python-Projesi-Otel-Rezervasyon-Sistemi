@@ -162,7 +162,7 @@ class OtelTesti(unittest.TestCase):
         r = self.rez(d(10), d(12))
         self.assertEqual(r.odeme["kart_turu"], "Visa")
         self.assertEqual(r.odeme["son4"], "1111")
-        self.assertTrue(r.odeme["islem_no"].startswith("TEST-"))
+        self.assertTrue(r.odeme["islem_no"].startswith("ISL-"))
         with open(os.path.join(self.klasor, "rezervasyonlar.json"), encoding="utf-8") as f:
             icerik = f.read()
         self.assertNotIn("4111111111111111", icerik)      # kartın tamamı yazılmaz
@@ -267,7 +267,7 @@ class OrnekVeriTesti(unittest.TestCase):
         yogun = date(2026, 12, 17)
         self.assertEqual(sum(r.aktif_mi and r.giris <= yogun < r.cikis for r in rezler), 15)
         self.assertTrue(any(r.giris <= bugun < r.cikis for r in rezler))   # bugün dolu oda var
-        self.assertTrue(all("@" in r.eposta and r.odeme["islem_no"].startswith("TEST-")
+        self.assertTrue(all("@" in r.eposta and r.odeme["islem_no"].startswith("ISL-")
                             for r in rezler))
 
 
@@ -311,6 +311,6 @@ class OdemeTesti(unittest.TestCase):
         sonuc = self.odeme.ode("PayTR", "5555-5555-5555-4444", "12/26", "123", 5400)  # bu ay geçerli
         self.assertEqual(set(sonuc), {"saglayici", "kart_turu", "son4", "islem_no"})
         self.assertEqual((sonuc["kart_turu"], sonuc["son4"]), ("Mastercard", "4444"))
-        self.assertRegex(sonuc["islem_no"], r"^TEST-[0-9A-F]{8}$")
+        self.assertRegex(sonuc["islem_no"], r"^ISL-[0-9A-F]{8}$")
         with self.assertRaisesRegex(ValueError, "sağlayıcı"):
             self.odeme.ode("Bilinmeyen", "4111111111111111", "12/28", "123", 100)

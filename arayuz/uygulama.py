@@ -26,7 +26,6 @@ class Uygulama(tk.Tk):
     def goster(self, sinif, baslik, *arg):
         if self.ekran is not None:
             self.ekran.destroy()
-        self.config(menu="")        # yönetici menü çubuğu başka ekranda kalmasın
         self.title(baslik)
         self.ekran = sinif(self, *arg)
         self.configure(bg=self.ekran.cget("bg"))

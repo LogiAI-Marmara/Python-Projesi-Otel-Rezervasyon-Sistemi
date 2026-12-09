@@ -105,7 +105,7 @@ def rezervasyonlari_uret(odalar, bugun):
             eposta=eposta_uret(ad, soyad),
             adres={"adres": acik_adres, "il": il, "ilce": ilce, "posta_kodu": posta_kodu, "ulke": "Türkiye"},
             odeme={"saglayici": SAGLAYICILAR[n % len(SAGLAYICILAR)], "kart_turu": kart_turu,
-                   "son4": son4, "islem_no": f"TEST-{n:08d}"}))
+                   "son4": son4, "islem_no": f"ISL-{n:08d}"}))
 
     # Yoğun günü kapsamayan 5 kaydı iptal et (doluluk %75 kalsın).
     adaylar = [r for r in rezervasyonlar if not r.giris <= yogun_gun < r.cikis]

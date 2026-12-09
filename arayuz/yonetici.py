@@ -58,17 +58,6 @@ class YoneticiPaneli(tk.Frame):
         super().__init__(uyg, bg=s.Y_ZEMIN)
         self.uyg, self.otel = uyg, uyg.otel
 
-        menu = tk.Menu(uyg)
-        dosya = tk.Menu(menu, tearoff=False)
-        dosya.add_command(label="Çıkış Yap", command=uyg.acilis)
-        dosya.add_separator()
-        dosya.add_command(label="Programı Kapat", command=uyg.destroy)
-        menu.add_cascade(label="Dosya", menu=dosya, underline=0)
-        menu.add_command(label="Odalar", underline=0, command=lambda: self.defter.select(0))
-        menu.add_command(label="Raporlar", underline=0, command=lambda: self.defter.select(2))
-        menu.add_command(label="Çıkış Yap", command=uyg.acilis)
-        uyg.config(menu=menu)
-
         self.durum_cizgi = tk.Frame(self, height=2, bg="#d0d0d0")
         self.durum = tk.Label(self, anchor="w", padx=12, pady=5)
         self.durum.pack(side="bottom", fill="x")
@@ -79,6 +68,8 @@ class YoneticiPaneli(tk.Frame):
                          RaporlarSekmesi(self.defter, self)]
         for sekme, ad in zip(self.sekmeler, ["Odalar", "Rezervasyonlar", "Raporlar"]):
             self.defter.add(sekme, text=ad)
+        # Menü çubuğu yok; çıkış düğmesi sekmelerin hizasında sağ üstte
+        ttk.Button(self, text="Çıkış Yap", command=uyg.acilis).place(relx=1, x=-12, y=8, anchor="ne")
         # Bir sekmedeki değişiklik (oda silme, iptal) diğerine geçince görünsün
         self.defter.bind("<<NotebookTabChanged>>", lambda e: self._sekme_degisti())
         self.mesaj(f"Giriş yapıldı. {len(self.otel.odalar)} oda, "
@@ -302,12 +293,18 @@ class RezervasyonlarSekmesi(ttk.Frame):
         adres = ", ".join(x for x in (a.get("adres"), a.get("ilce"), a.get("il"), a.get("posta_kodu"),
                                       a.get("ulke")) if x) or "-"
         odeme = f"{o['kart_turu']} •••• {o['son4']} · {o['saglayici']} · {o['islem_no']}" if o else "-"
+        try:
+            oda = self.otel.oda_bul(r.oda_no)
+            oda_metni = f"{r.oda_no} · {oda.tip} ({oda.kapasite} kişilik)"
+        except ValueError:          # oda sonradan silinmiş olabilir
+            oda_metni = f"{r.oda_no} (silinmiş oda)"
         messagebox.showinfo(f"Rezervasyon {r.rez_no}", "\n".join([
             f"Müşteri: {r.ad} {r.soyad}",
             f"Telefon: {r.telefon}",
             f"E-posta: {r.eposta or '-'}",
             f"Fatura adresi: {adres}",
-            f"Oda: {r.oda_no}   Kişi: {r.kisi_sayisi}",
+            f"Oda: {oda_metni}",
+            f"Kişi sayısı: {r.kisi_sayisi}",
             f"Tarihler: {s.tarih(r.giris)} → {s.tarih(r.cikis)} ({r.gece_sayisi} gece)",
             f"Tutar: {s.para(r.toplam_ucret)}",
             f"Ödeme: {odeme}",
