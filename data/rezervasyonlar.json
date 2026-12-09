@@ -127,7 +127,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "PayPal",
+      "saglayici": "iyzico",
       "kart_turu": "Mastercard",
       "son4": "4444",
       "islem_no": "ISL-00000005"
@@ -154,7 +154,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "iyzico",
+      "saglayici": "PayTR",
       "kart_turu": "Visa",
       "son4": "1111",
       "islem_no": "ISL-00000006"
@@ -181,7 +181,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "PayTR",
+      "saglayici": "Param",
       "kart_turu": "Mastercard",
       "son4": "4444",
       "islem_no": "ISL-00000007"
@@ -208,7 +208,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "Param",
+      "saglayici": "Sipay",
       "kart_turu": "Visa",
       "son4": "1111",
       "islem_no": "ISL-00000008"
@@ -235,7 +235,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "Sipay",
+      "saglayici": "Stripe",
       "kart_turu": "Mastercard",
       "son4": "4444",
       "islem_no": "ISL-00000009"
@@ -262,7 +262,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "Stripe",
+      "saglayici": "iyzico",
       "kart_turu": "Visa",
       "son4": "1111",
       "islem_no": "ISL-00000010"
@@ -289,7 +289,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "PayPal",
+      "saglayici": "PayTR",
       "kart_turu": "Mastercard",
       "son4": "4444",
       "islem_no": "ISL-00000011"
@@ -316,7 +316,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "iyzico",
+      "saglayici": "Param",
       "kart_turu": "Visa",
       "son4": "1111",
       "islem_no": "ISL-00000012"
@@ -343,7 +343,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "PayTR",
+      "saglayici": "Sipay",
       "kart_turu": "Mastercard",
       "son4": "4444",
       "islem_no": "ISL-00000013"
@@ -370,7 +370,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "Param",
+      "saglayici": "Stripe",
       "kart_turu": "Visa",
       "son4": "1111",
       "islem_no": "ISL-00000014"
@@ -397,7 +397,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "Sipay",
+      "saglayici": "iyzico",
       "kart_turu": "Mastercard",
       "son4": "4444",
       "islem_no": "ISL-00000015"
@@ -424,7 +424,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "Stripe",
+      "saglayici": "PayTR",
       "kart_turu": "Visa",
       "son4": "1111",
       "islem_no": "ISL-00000016"
@@ -451,7 +451,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "PayPal",
+      "saglayici": "Param",
       "kart_turu": "Mastercard",
       "son4": "4444",
       "islem_no": "ISL-00000017"
@@ -478,7 +478,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "iyzico",
+      "saglayici": "Sipay",
       "kart_turu": "Visa",
       "son4": "1111",
       "islem_no": "ISL-00000018"
@@ -505,7 +505,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "PayTR",
+      "saglayici": "Stripe",
       "kart_turu": "Mastercard",
       "son4": "4444",
       "islem_no": "ISL-00000019"
@@ -532,7 +532,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "Param",
+      "saglayici": "iyzico",
       "kart_turu": "Visa",
       "son4": "1111",
       "islem_no": "ISL-00000020"
@@ -559,7 +559,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "Sipay",
+      "saglayici": "PayTR",
       "kart_turu": "Mastercard",
       "son4": "4444",
       "islem_no": "ISL-00000021"
@@ -586,7 +586,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "Stripe",
+      "saglayici": "Param",
       "kart_turu": "Visa",
       "son4": "1111",
       "islem_no": "ISL-00000022"
@@ -613,7 +613,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "PayPal",
+      "saglayici": "Sipay",
       "kart_turu": "Mastercard",
       "son4": "4444",
       "islem_no": "ISL-00000023"
@@ -640,7 +640,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "iyzico",
+      "saglayici": "Stripe",
       "kart_turu": "Visa",
       "son4": "1111",
       "islem_no": "ISL-00000024"
@@ -667,7 +667,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "PayTR",
+      "saglayici": "iyzico",
       "kart_turu": "Mastercard",
       "son4": "4444",
       "islem_no": "ISL-00000025"
@@ -694,7 +694,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "Param",
+      "saglayici": "PayTR",
       "kart_turu": "Visa",
       "son4": "1111",
       "islem_no": "ISL-00000026"
@@ -721,7 +721,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "Sipay",
+      "saglayici": "Param",
       "kart_turu": "Mastercard",
       "son4": "4444",
       "islem_no": "ISL-00000027"
@@ -748,7 +748,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "Stripe",
+      "saglayici": "Sipay",
       "kart_turu": "Visa",
       "son4": "1111",
       "islem_no": "ISL-00000028"
@@ -775,7 +775,7 @@
       "ulke": "Türkiye"
     },
     "odeme": {
-      "saglayici": "PayPal",
+      "saglayici": "Stripe",
       "kart_turu": "Mastercard",
       "son4": "4444",
       "islem_no": "ISL-00000029"

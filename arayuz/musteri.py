@@ -3,6 +3,7 @@
 Kontrollerin hepsi Otel sınıfındadır. Bu dosya formu gösterir, Otel'i çağırır ve
 gelen ValueError mesajını ilgili alanın altında kırmızı gösterir.
 """
+import os
 import tkinter as tk
 from datetime import timedelta
 from tkinter import ttk
@@ -20,9 +21,10 @@ ALANLAR = ("giris", "cikis", "kisi", "tip", "ad", "soyad", "telefon", "eposta", 
 ILLER = ["Adana", "Ankara", "Antalya", "Bursa", "Diyarbakır", "Eskişehir", "Gaziantep", "İstanbul", "İzmir",
          "Kayseri", "Kocaeli", "Konya", "Mersin", "Muğla", "Samsun", "Trabzon"]
 ULKELER = ["Türkiye", "Almanya", "Azerbaycan", "Birleşik Krallık", "Fransa", "Hollanda", "KKTC"]
-# Sağlayıcı simgesi: baş harf + renk (gerçek logo kullanılmaz)
+# Logo dosyası yoksa sağlayıcı simgesi: baş harf + renk
 SAGLAYICI_RENK = {"iyzico": "#1d6b3d", "PayTR": "#1f5fa8", "Param": "#7a3db0",
-                  "Sipay": "#b4531f", "Stripe": "#4a4fb0", "PayPal": "#0f6a8a"}
+                  "Sipay": "#b4531f", "Stripe": "#4a4fb0"}
+LOGO_KLASORU = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logolar")   # iyzico.png, paytr.png ...
 # Hata mesajındaki kelime -> hatanın gösterileceği alan (ilk eşleşen kazanır)
 HATA_ALANI = [("Çıkış", "cikis"), ("Giriş", "giris"), ("Geçmiş", "giris"), ("Kişi", "kisi"),
               ("Ad ve soyad", "ad"), ("Telefon", "telefon"), ("E-posta", "eposta"),
@@ -379,18 +381,33 @@ class Sihirbaz(tk.Frame):
         rb = tk.Radiobutton(kutu, variable=self.saglayici, value=ad, bd=0, highlightthickness=0,
                             command=self._saglayici_boya)
         rb.pack(side="left")
-        tk.Label(kutu, text=ad[0], bg=SAGLAYICI_RENK[ad], fg="white", font="KucukKalin", width=2).pack(
-            side="left", padx=(2, 5))
-        yazi = tk.Frame(kutu, bg="white")
-        yazi.pack(side="left")
-        parcalar = [kutu, rb, yazi, tk.Label(yazi, text=ad, bg="white", fg=s.METIN, anchor="w")]
-        parcalar[-1].pack(anchor="w")
-        if ad == "PayPal":
-            parcalar.append(tk.Label(yazi, text="(yönlendirme)", bg="white", fg=s.SOLUK, font="Kucuk"))
-            parcalar[-1].pack(anchor="w")
+        logo = self._logo(ad)
+        if logo:
+            parcalar = [kutu, rb, tk.Label(kutu, image=logo, bg="white")]
+            parcalar[-1].pack(side="left", padx=(6, 0))
+            if logo.width() < 40:    # sadece simge olan logolarda ad yanına yazılır (iyzico logosu zaten yazı)
+                parcalar.append(tk.Label(kutu, text=ad, bg="white", fg=s.METIN, anchor="w"))
+                parcalar[-1].pack(side="left", padx=(6, 0))
+        else:   # logo dosyası yoksa renkli baş harf + ad
+            tk.Label(kutu, text=ad[0], bg=SAGLAYICI_RENK[ad], fg="white", font="KucukKalin", width=2).pack(
+                side="left", padx=(2, 5))
+            parcalar = [kutu, rb, tk.Label(kutu, text=ad, bg="white", fg=s.METIN, anchor="w")]
+            parcalar[-1].pack(side="left")
         for w in parcalar:
             w.bind("<Button-1>", lambda e: (self.saglayici.set(ad), self._saglayici_boya()))
         return parcalar
+
+    def _logo(self, ad):
+        """arayuz/logolar/<ad>.png (küçük harf); Tk görseli silinmesin diye self.logolar'da tutulur."""
+        if not hasattr(self, "logolar"):
+            self.logolar = {}
+        yol = os.path.join(LOGO_KLASORU, ad.lower() + ".png")
+        if ad not in self.logolar and os.path.exists(yol):
+            try:
+                self.logolar[ad] = tk.PhotoImage(file=yol)
+            except tk.TclError:          # bozuk dosya: baş harfe dön
+                self.logolar[ad] = None
+        return self.logolar.get(ad)
 
     def _saglayici_boya(self):
         for ad, parcalar in self.saglayici_kutulari.items():

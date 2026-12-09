@@ -6,7 +6,7 @@ dışarıya sadece kart türü, son 4 hane ve işlem numarası verilir.
 import uuid
 from datetime import date
 
-SAGLAYICILAR = ["iyzico", "PayTR", "Param", "Sipay", "Stripe", "PayPal"]  # hepsi test modunda taklit edilir
+SAGLAYICILAR = ["iyzico", "PayTR", "Param", "Sipay", "Stripe"]  # hepsi taklit edilir, gerçek ödeme yok
 
 
 def kart_turu_bul(numara):
