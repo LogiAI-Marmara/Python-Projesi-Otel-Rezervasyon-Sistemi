@@ -1,6 +1,6 @@
 # Mini Otel Rezervasyon Sistemi
 
-Python 3.10+. Tek ek paket `openpyxl` (sadece "Excel'e Aktar" ve testler için).
+Python 3.10+. Tek ek paket `openpyxl` (sadece "Excel'e Aktar" için).
 
 ## Kurulum
 
@@ -21,12 +21,10 @@ Kurulu değilse program yine açılır; yalnızca "Excel'e Aktar" düğmesi kuru
 - `rapor.py` – Raporlar sekmesindeki "Excel'e Aktar": 6 sayfalık dönem raporu (Özet, Oda Tipleri, Odalar, Rezervasyonlar, Günlük Doluluk, Müşteriler)
 - `requirements.txt` – gereken ek paket (`openpyxl`)
 - `ornek_veri.py` – `data/` altındaki örnek JSON dosyalarını üretir
-- `tests/test_otel.py` – iş mantığı testleri
 
 ```
 python ornek_veri.py                 # örnek veriyi bugüne göre yeniden üret
 python ornek_veri.py 14.12.2026      # belirli bir güne göre üret
-python -m unittest discover tests    # testleri çalıştır
 ```
 
 Yönetici girişi: `admin` / `admin123`

@@ -107,7 +107,7 @@ def pozitif_sayi(deger, baslik):
 
 class Otel:
     def __init__(self, veri_klasoru, bugun=None):
-        # bugun: testlerde sabit bir gün vermek için; normalde date.today()
+        # bugun: denerken sabit bir gün vermek için; normalde date.today()
         self._bugun = bugun
         self.odeme = Odeme(bugun)
         self.oda_deposu = JsonDepo(os.path.join(veri_klasoru, "odalar.json"), [])

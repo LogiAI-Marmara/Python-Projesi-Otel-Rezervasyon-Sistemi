@@ -260,8 +260,9 @@ class Sihirbaz(tk.Frame):
         aciklama = o.tip
         if o.ozellikler:
             aciklama += f" · {o.ozellikler}"
+        # tristatevalue: verilmezse Tk, henüz oda seçilmemişken bütün düğmeleri noktalı gösterir.
         radyo = tk.Radiobutton(satir, variable=self.oda_secim, value=str(o.oda_no), bd=0, highlightthickness=0,
-                               selectcolor="white", command=lambda: self._oda_secildi(o))
+                               selectcolor="white", tristatevalue="belirsiz", command=lambda: self._oda_secildi(o))
         radyo.grid(row=0, column=0, padx=(0, 10))
         etiketler = [
             s.etiket(satir, str(o.oda_no), font="Kalin", width=6),
@@ -346,7 +347,7 @@ class Sihirbaz(tk.Frame):
         ilk = self._alan(k, "ad", "Ad", 0, 0)
         self._alan(k, "soyad", "Soyad", 0, 1, padx=0)
         self._alan(k, "telefon", "Telefon", 1, 0)
-        self._alan(k, "eposta", "E-posta", 1, 1, padx=0, ipucu="Rezervasyon numaranız bu adrese gönderilir.")
+        self._alan(k, "eposta", "E-posta", 1, 1, padx=0, ipucu="İletişim için kaydedilir.")
         self._metin_kutusu(k, "notu", "Not (isteğe bağlı)", 2, 3)
         self._secim_karti(govde).pack(side="right", anchor="n", padx=(20, 0), ipadx=20)
         ilk.focus_set()
