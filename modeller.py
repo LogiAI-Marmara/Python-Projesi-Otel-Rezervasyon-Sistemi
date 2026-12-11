@@ -10,6 +10,17 @@ AKTIF = "Aktif"
 IPTAL = "İptal"
 
 
+class AlanHatasi(ValueError):
+    """Formdaki belli bir kutuya ait hata. alan: kutunun adı ("telefon", "kart_no" gibi).
+
+    Arayüz bu ada bakıp mesajı doğru kutunun altında gösterir.
+    """
+
+    def __init__(self, mesaj, alan=""):
+        super().__init__(mesaj)
+        self.alan = alan
+
+
 class Oda:
     def __init__(self, oda_no, tip, kapasite, gecelik_fiyat, ozellikler=""):
         self.oda_no = oda_no

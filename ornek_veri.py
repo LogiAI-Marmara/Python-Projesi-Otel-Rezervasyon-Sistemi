@@ -73,7 +73,10 @@ def rezervasyonlari_uret(odalar, bugun):
     yogun_gun = bugun + timedelta(days=3)
     konaklamalar = []  # (oda, giris, cikis)
     for i, oda in enumerate(odalar):
-        # Geçmiş konaklama (çift sıradaki odalar); bazıları bugünü kapsar.
+        # i odanın sırasıdır: i % 2 == 0 her 2. oda, i % 3 == 0 her 3. oda demektir.
+        # Sonuçta çakışma olmadığını main() içinde cakisma_yok_mu kontrol eder.
+        #
+        # Geçmiş konaklama (her 2. oda); bazıları bugünü kapsar.
         if i % 2 == 0:
             if i % 6 == 0:
                 giris = bugun - timedelta(days=1)                     # bugün odada
@@ -87,10 +90,13 @@ def rezervasyonlari_uret(odalar, bugun):
             son_cikis = bugun + timedelta(days=4 + i % 3)
             assert giris <= yogun_gun < son_cikis
             konaklamalar.append((oda, giris, son_cikis))
-        # Gelecek konaklama; her 4. odada bitişik (önceki çıkış = yeni giriş).
+        # Gelecek konaklama, 2 gece (her 3. oda). Sırası 4'e de bölünenlerde bitişik:
+        # yeni giriş = önceki çıkış. Diğerlerinde arada 2 gün boşluk var.
         if i % 3 == 0:
-            giris = son_cikis if i % 4 == 0 else son_cikis + timedelta(days=2)
-            konaklamalar.append((oda, giris, giris + timedelta(days=2 + i % 3)))
+            giris = son_cikis
+            if i % 4 != 0:
+                giris = son_cikis + timedelta(days=2)
+            konaklamalar.append((oda, giris, giris + timedelta(days=2)))
 
     konaklamalar.sort(key=lambda k: (k[1], k[0].oda_no))
     rezervasyonlar = []
@@ -107,10 +113,11 @@ def rezervasyonlari_uret(odalar, bugun):
             odeme={"saglayici": SAGLAYICILAR[n % len(SAGLAYICILAR)], "kart_turu": kart_turu,
                    "son4": son4, "islem_no": f"ISL-{n:08d}"}))
 
-    # Yoğun günü kapsamayan 5 kaydı iptal et (doluluk %75 kalsın).
+    # Yoğun günü kapsamayan 5 kaydı iptal et (doluluk %75 kalsın); listeye eşit aralıkla yayılır.
     adaylar = [r for r in rezervasyonlar if not r.giris <= yogun_gun < r.cikis]
-    for r in adaylar[::max(1, len(adaylar) // 5)][:5]:
-        r.durum = IPTAL
+    aralik = len(adaylar) // 5
+    for sira in range(5):
+        adaylar[sira * aralik].durum = IPTAL
     return rezervasyonlar
 
 

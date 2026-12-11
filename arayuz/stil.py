@@ -146,19 +146,46 @@ class Alan:
         self.cerceve = tk.Frame(ust, bg=bg)
         self.cerceve.grid(row=satir, column=sutun, columnspan=sutun_say, sticky="we", padx=padx, pady=(0, 4))
         etiket(self.cerceve, baslik).pack(anchor="w", pady=(0, 4))
-        if tur is None:
-            self.giris = giris_kutusu(self.cerceve, degisken, genislik, **kw)
-            self.giris.pack(fill="x" if doldur else None, anchor="w", ipady=6, ipadx=6)
-        else:
-            self.giris = tur(self.cerceve, textvariable=degisken, width=genislik, **kw)
-            self.giris.pack(fill="x" if doldur else None, anchor="w")
+        self.giris = self.kutu_olustur(degisken, genislik, tur, doldur, **kw)
         self.ipucu = ipucu
         self.alt = etiket(self.cerceve, ipucu, SOLUK, font="Kucuk")
         self.alt.pack(anchor="w", pady=(2, 0))
 
+    def kutu_olustur(self, degisken, genislik, tur, doldur, **kw):
+        """tur verilmezse düz giriş kutusu, verilirse o bileşen (ör. ttk.Combobox) kullanılır."""
+        if tur is None:
+            kutu = giris_kutusu(self.cerceve, degisken, genislik, **kw)
+            kutu.pack(fill="x" if doldur else None, anchor="w", ipady=6, ipadx=6)
+        else:
+            kutu = tur(self.cerceve, textvariable=degisken, width=genislik, **kw)
+            kutu.pack(fill="x" if doldur else None, anchor="w")
+        return kutu
+
     def hata(self, mesaj=""):
+        """Kutunun altında kırmızı mesaj gösterir; mesaj boşsa ipucuna döner."""
         kenar_rengi(self.giris, bool(mesaj))
-        self.alt.config(text=mesaj or self.ipucu, fg=HATA if mesaj else SOLUK)
+        if mesaj:
+            self.alt.config(text=mesaj, fg=HATA)
+        else:
+            self.alt.config(text=self.ipucu, fg=SOLUK)
+
+
+class MetinAlani(Alan):
+    """Alan'ın çok satırlı hâli (Not, Adres). Sadece kutusu farklı, hata gösterimi aynı."""
+
+    def kutu_olustur(self, degisken, genislik, tur, doldur, **kw):
+        kutu = tk.Text(self.cerceve, width=genislik, wrap="word", relief="flat", bd=0, padx=8, pady=6,
+                       highlightthickness=1, highlightbackground=ALAN_KENAR, highlightcolor=YESIL,
+                       fg=METIN, font="Normal", **kw)
+        kutu.insert("1.0", degisken.get())
+
+        # Text bileşeni StringVar'a bağlanamaz; yazılanı her tuşta biz aktarırız.
+        def degiskene_yaz(olay):
+            degisken.set(kutu.get("1.0", "end-1c"))
+
+        kutu.bind("<KeyRelease>", degiskene_yaz)
+        kutu.pack(fill="x")
+        return kutu
 
 
 class KaydirmaliAlan(tk.Frame):
@@ -169,18 +196,23 @@ class KaydirmaliAlan(tk.Frame):
         self.tuval = tk.Canvas(self, bg=bg, highlightthickness=0, bd=0)
         self.cubuk = ttk.Scrollbar(self, orient="vertical", command=self.tuval.yview)
         self.ic = tk.Frame(self.tuval, bg=bg)
-        pencere = self.tuval.create_window(0, 0, window=self.ic, anchor="nw")
+        self.pencere = self.tuval.create_window(0, 0, window=self.ic, anchor="nw")
         self.tuval.configure(yscrollcommand=self.cubuk.set)
         self.tuval.pack(side="left", fill="both", expand=True)
         self.ic.bind("<Configure>", lambda e: self._ayarla())
-        self.tuval.bind("<Configure>", lambda e: (self.tuval.itemconfigure(pencere, width=e.width), self._ayarla()))
+        self.tuval.bind("<Configure>", self._boyut_degisti)
         for olay in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             self.tuval.bind_all(olay, self._tekerlek, add="+")
+
+    def _boyut_degisti(self, olay):
+        self.tuval.itemconfigure(self.pencere, width=olay.width)     # içerik tuval kadar geniş olsun
+        self._ayarla()
 
     def _ayarla(self):
         """Kaydırma çubuğu sadece içerik sığmadığında görünür."""
         self.tuval.configure(scrollregion=self.tuval.bbox("all"))
-        sigmiyor = self.ic.winfo_reqheight() > self.tuval.winfo_height() > 1
+        tuval_cizildi = self.tuval.winfo_height() > 1        # Tk, çizilmemiş bileşene 1 piksel der
+        sigmiyor = tuval_cizildi and self.ic.winfo_reqheight() > self.tuval.winfo_height()
         if sigmiyor and not self.cubuk.winfo_ismapped():
             self.cubuk.pack(side="right", fill="y", before=self.tuval)
         elif not sigmiyor and self.cubuk.winfo_ismapped():
@@ -190,8 +222,11 @@ class KaydirmaliAlan(tk.Frame):
     def _tekerlek(self, olay):
         if not self.winfo_exists() or self.ic.winfo_reqheight() <= self.tuval.winfo_height():
             return
-        adim = -1 if olay.num == 4 or getattr(olay, "delta", 0) > 0 else 1
-        self.tuval.yview_scroll(adim, "units")
+        yukari = olay.num == 4 or olay.delta > 0      # Linux'ta 4 numaralı düğme, Windows'ta artı delta
+        if yukari:
+            self.tuval.yview_scroll(-1, "units")
+        else:
+            self.tuval.yview_scroll(1, "units")
 
 
 def tablo(ust, sutunlar, yukseklik=10):

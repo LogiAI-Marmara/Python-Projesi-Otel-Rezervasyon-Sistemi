@@ -3,7 +3,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 from . import stil as s
-from .musteri import Rezervasyonlarim, Sihirbaz
+from .musteri import Odalarimiz, Rezervasyonlarim, Sihirbaz
 from .yonetici import GirisPenceresi, YoneticiPaneli
 
 
@@ -40,9 +40,14 @@ class Uygulama(tk.Tk):
     def rezervasyonlarim(self, anahtar=""):
         self.goster(Rezervasyonlarim, "Otel Rezervasyon – Rezervasyonlarım", anahtar)
 
+    def odalarimiz(self):
+        self.goster(Odalarimiz, "Otel Rezervasyon – Odalarımız")
+
     def yonetici_girisi(self):
-        GirisPenceresi(self, lambda: self.goster(
-            YoneticiPaneli, "Otel Rezervasyon Sistemi – Yönetici Paneli (admin)"))
+        GirisPenceresi(self, basarili=self.yonetici_paneli)     # giriş doğruysa paneli açar
+
+    def yonetici_paneli(self):
+        self.goster(YoneticiPaneli, "Otel Rezervasyon Sistemi – Yönetici Paneli (admin)")
 
 
 class Acilis(tk.Frame):
@@ -58,7 +63,8 @@ class Acilis(tk.Frame):
                 ("Yeni Rezervasyon", "Tarih seç, uygun odayı bul, rezervasyon yap.", uyg.yeni_rezervasyon),
                 ("Rezervasyonlarım", "Rezervasyonunu görüntüle veya iptal et.", uyg.rezervasyonlarim)]):
             self._secenek(secenekler, baslik, aciklama, komut, vurgulu=i == 0).pack(side="left", padx=10)
-        s.baglanti(orta, "Yönetici girişi", uyg.yonetici_girisi).pack(pady=(30, 0))
+        s.baglanti(orta, "Odalarımızı inceleyin", uyg.odalarimiz).pack(pady=(30, 0))
+        s.baglanti(orta, "Yönetici girişi", uyg.yonetici_girisi).pack(pady=(12, 0))
 
     @staticmethod
     def _secenek(ust, baslik, aciklama, komut, vurgulu):

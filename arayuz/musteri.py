@@ -1,14 +1,14 @@
-"""Müşteri paneli: 5 adımlı rezervasyon sihirbazı ve Rezervasyonlarım ekranı (taslak: Seçenek 4).
+"""Müşteri paneli: 5 adımlı rezervasyon sihirbazı, Rezervasyonlarım ve Odalarımız ekranları.
 
 Kontrollerin hepsi Otel sınıfındadır. Bu dosya formu gösterir, Otel'i çağırır ve
-gelen ValueError mesajını ilgili alanın altında kırmızı gösterir.
+gelen hata mesajını ilgili kutunun altında kırmızı gösterir (kutunun adı AlanHatasi.alan'da).
 """
 import os
 import tkinter as tk
 from datetime import timedelta
 from tkinter import ttk
 
-from modeller import ODA_TIPLERI
+from modeller import ODA_TIPLERI, AlanHatasi
 from odeme import SAGLAYICILAR, kart_turu_bul, luhn_gecerli
 from otel import tarih_coz, ucret_hesapla
 
@@ -25,11 +25,9 @@ ULKELER = ["Türkiye", "Almanya", "Azerbaycan", "Birleşik Krallık", "Fransa", 
 SAGLAYICI_RENK = {"iyzico": "#1d6b3d", "PayTR": "#1f5fa8", "Param": "#7a3db0",
                   "Sipay": "#b4531f", "Stripe": "#4a4fb0"}
 LOGO_KLASORU = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logolar")   # iyzico.png, paytr.png ...
-# Hata mesajındaki kelime -> hatanın gösterileceği alan (ilk eşleşen kazanır)
-HATA_ALANI = [("Çıkış", "cikis"), ("Giriş", "giris"), ("Geçmiş", "giris"), ("Kişi", "kisi"),
-              ("Ad ve soyad", "ad"), ("Telefon", "telefon"), ("E-posta", "eposta"),
-              ("Kart numarası", "kart_no"), ("Visa", "kart_no"), ("Son kullanma", "skt"), ("CVV", "cvv"),
-              ("Posta kodu", "posta_kodu"), ("Açık adres", "adres")]
+VISA_MAVI = "#1a3a8f"
+MASTERCARD_SIYAH = "#1f2a22"
+SON_ADIM = len(ADIMLAR) - 1
 
 
 def daire(ust, metin, dolu, boyut=28, font="KucukKalin"):
@@ -56,8 +54,12 @@ class Sihirbaz(tk.Frame):
         self.oda_secim = tk.StringVar()
         for ad in ("kart_no", "kart_sahibi", "skt"):
             self.v[ad].trace_add("write", lambda *_: self._kart_ciz())
-        self.odalar, self.oda, self.rez, self.kart_tuval = [], None, None, None
-        self.alanlar = {}
+        self.odalar = []            # aramada bulunan uygun odalar
+        self.oda = None             # seçilen oda
+        self.rez = None             # oluşturulan rezervasyon
+        self.kart_tuval = None      # ödeme adımındaki kart çizimi
+        self.alanlar = {}           # ekrandaki form kutuları: ad -> s.Alan
+        self.logolar = {}           # Tk görseli silinmesin diye burada tutulur
 
         self.cubuk = tk.Frame(self, bg="white")
         self.cubuk.pack(fill="x")
@@ -71,21 +73,41 @@ class Sihirbaz(tk.Frame):
         self.kaydirma.pack(fill="both", expand=True)
         self.icerik = tk.Frame(self.kaydirma.ic, bg=s.ZEMIN, padx=36, pady=20)
         self.icerik.pack(fill="both", expand=True)
-        self.uyg.bind("<Return>", lambda e: self.ileri() if self.adim < 4 and e.widget.winfo_class() != "Text"
-                      else None)
-        self.bind("<Destroy>", lambda e: self.uyg.unbind("<Return>") if e.widget is self else None)
+        self.uyg.bind("<Return>", self._enter_basildi)
+        self.bind("<Destroy>", self._ekran_kapandi)
         self.goster(0)
+
+    def _enter_basildi(self, olay):
+        """Enter = İleri. Çok satırlı kutuda (Text) Enter alt satıra geçer, orada karışmayız."""
+        if self.adim < SON_ADIM and olay.widget.winfo_class() != "Text":
+            self.ileri()
+
+    def _ekran_kapandi(self, olay):
+        # <Destroy> içerideki her bileşen için de gelir; sadece ekranın kendisi kapanınca bağı kaldır.
+        if olay.widget is self:
+            self.uyg.unbind("<Return>")
 
     # ------------------------------------------------------------ gezinme
 
     def goster(self, adim):
+        """Önceki adımı siler, istenen adımı çizer."""
         self.adim = adim
         for ust in (self.icerik, self.cubuk, self.alt):
             for w in ust.winfo_children():
                 w.destroy()
-        self.kart_tuval, self.alanlar = None, {}
+        self.kart_tuval = None
+        self.alanlar = {}
         self._adim_cubugu()
-        [self._tarih, self._oda, self._bilgiler, self._odeme, self._onay][adim]()
+        if adim == 0:
+            self._tarih()
+        elif adim == 1:
+            self._oda()
+        elif adim == 2:
+            self._bilgiler()
+        elif adim == 3:
+            self._odeme()
+        else:
+            self._onay()
         self._alt_cubuk()
         self.kaydirma.tuval.yview_moveto(0)
 
@@ -100,17 +122,25 @@ class Sihirbaz(tk.Frame):
             alan.hata()
         self.genel_hata.config(text="")
         try:
-            [self._tarih_ileri, self._oda_ileri, self._bilgiler_ileri, self._odeme_ileri][self.adim]()
+            if self.adim == 0:
+                self._tarih_ileri()
+            elif self.adim == 1:
+                self._oda_ileri()
+            elif self.adim == 2:
+                self._bilgiler_ileri()
+            elif self.adim == 3:
+                self._odeme_ileri()
         except ValueError as e:
-            self._hata_goster(str(e))
+            self._hata_goster(e)
 
-    def _hata_goster(self, mesaj):
-        for kelime, ad in HATA_ALANI:
-            if kelime in mesaj and ad in self.alanlar:
-                self.alanlar[ad].hata(mesaj)
-                self.alanlar[ad].giris.focus_set()
-                return
-        self.genel_hata.config(text=mesaj)
+    def _hata_goster(self, hata):
+        """Hata bu adımdaki bir kutuya aitse kutunun altında, değilse alt çubukta gösterilir."""
+        if isinstance(hata, AlanHatasi) and hata.alan in self.alanlar:
+            alan = self.alanlar[hata.alan]
+            alan.hata(str(hata))
+            alan.giris.focus_set()
+        else:
+            self.genel_hata.config(text=str(hata))
 
     def _adim_cubugu(self):
         ic = tk.Frame(self.cubuk, bg="white", padx=40, pady=16)
@@ -150,10 +180,12 @@ class Sihirbaz(tk.Frame):
                             lambda: self.uyg.rezervasyonlarim(self.rez.rez_no)).pack(side="right", padx=12)
         self.genel_hata = s.etiket(sol, "", s.HATA)
         self.genel_hata.pack(side="left", padx=16)
-        if self.adim < 4:
-            metin = f"{s.para(self._ucret())} Öde" if self.adim == 3 else "İleri ›"
+        if self.adim < SON_ADIM:
+            metin = "İleri ›"
+            if self.adim == 3:
+                metin = f"{s.para(self._ucret())} Öde"
             s.ana_buton(sag, metin, self.ileri).pack(side="right")
-        if 0 < self.adim < 4:
+        if 0 < self.adim < SON_ADIM:
             s.ikincil_buton(sag, "‹ Geri", self.geri).pack(side="right", padx=12)
 
     def _ucret(self):
@@ -167,21 +199,9 @@ class Sihirbaz(tk.Frame):
         return self.alanlar[ad].giris
 
     def _metin_kutusu(self, ust, ad, baslik, satir, yukseklik, sutun_say=2):
-        """Çok satırlı kutu (Not, Adres). İçerik her tuşta self.v[ad]'a yazılır."""
-        cerceve = tk.Frame(ust, bg="white")
-        cerceve.grid(row=satir, column=0, columnspan=sutun_say, sticky="we", pady=(0, 4))
-        s.etiket(cerceve, baslik).pack(anchor="w", pady=(0, 4))
-        kutu = tk.Text(cerceve, height=yukseklik, width=20, wrap="word", relief="flat", bd=0, padx=8, pady=6,
-                       highlightthickness=1, highlightbackground=s.ALAN_KENAR, highlightcolor=s.YESIL,
-                       fg=s.METIN, font="Normal")
-        kutu.insert("1.0", self.v[ad].get())
-        kutu.bind("<KeyRelease>", lambda e: self.v[ad].set(kutu.get("1.0", "end-1c")))
-        kutu.pack(fill="x")
-        alan = s.Alan.__new__(s.Alan)          # aynı hata gösterimi için hafif bir Alan
-        alan.giris, alan.ipucu = kutu, ""
-        alan.alt = s.etiket(cerceve, "", s.SOLUK, font="Kucuk")
-        alan.alt.pack(anchor="w")
-        self.alanlar[ad] = alan
+        """Çok satırlı kutu (Not, Adres)."""
+        self.alanlar[ad] = s.MetinAlani(ust, baslik, self.v[ad], satir, 0, genislik=20,
+                                        sutun_say=sutun_say, padx=0, height=yukseklik)
 
     # ------------------------------------------------------------ 1. Tarih ve Kişi
 
@@ -237,22 +257,24 @@ class Sihirbaz(tk.Frame):
                          highlightbackground=s.KENAR, cursor="hand2")
         satir.pack(fill="x", pady=(0, 10))
         satir.columnconfigure(2, weight=1)
-        aciklama = o.tip + (f" · {o.ozellikler}" if o.ozellikler else "")
-        parcalar = [
-            tk.Radiobutton(satir, variable=self.oda_secim, value=str(o.oda_no), bd=0, highlightthickness=0,
-                           command=lambda: self._oda_secildi(o)),
+        aciklama = o.tip
+        if o.ozellikler:
+            aciklama += f" · {o.ozellikler}"
+        radyo = tk.Radiobutton(satir, variable=self.oda_secim, value=str(o.oda_no), bd=0, highlightthickness=0,
+                               selectcolor="white", command=lambda: self._oda_secildi(o))
+        radyo.grid(row=0, column=0, padx=(0, 10))
+        etiketler = [
             s.etiket(satir, str(o.oda_no), font="Kalin", width=6),
             s.etiket(satir, aciklama),
             s.etiket(satir, f"{o.kapasite} kişi", width=10),
             tk.Label(satir, text=f"{s.para(o.gecelik_fiyat)} / gece", bg="white", fg=s.METIN, anchor="e", width=16),
         ]
-        for i, w in enumerate(parcalar):
-            w.grid(row=0, column=i, sticky="we", padx=(0, 10) if i < 4 else 0)
-            if i:
-                w.bind("<Button-1>", lambda e: self._oda_secildi(o))
+        for sutun, etiket in enumerate(etiketler, start=1):
+            etiket.grid(row=0, column=sutun, sticky="we", padx=(0, 10))
+            etiket.bind("<Button-1>", lambda e: self._oda_secildi(o))
         satir.bind("<Button-1>", lambda e: self._oda_secildi(o))
         satir.bind("<Double-1>", lambda e: self.ileri())
-        return satir, parcalar
+        return {"cerceve": satir, "radyo": radyo, "etiketler": etiketler}
 
     def _oda_secildi(self, oda):
         self.oda = oda
@@ -261,18 +283,31 @@ class Sihirbaz(tk.Frame):
         self._ara_toplam_yaz()
 
     def _satirlari_boya(self):
-        for no, (satir, parcalar) in self.satirlar.items():
-            secili = self.oda is not None and self.oda.oda_no == no
-            renk = s.ACIK_YESIL if secili else "white"
-            satir.config(bg=renk, highlightbackground=s.YESIL if secili else s.KENAR,
-                         highlightthickness=2 if secili else 1)
-            for w in parcalar:
-                w.config(bg=renk)
-            parcalar[0].config(activebackground=renk, selectcolor="white")
+        for oda_no, satir in self.satirlar.items():
+            secili = self.oda is not None and self.oda.oda_no == oda_no
+            self._kutu_boya(satir, secili)
+
+    @staticmethod
+    def _kutu_boya(kutu, secili):
+        """Seçili oda/sağlayıcı kutusunu yeşil kenarlı, diğerlerini beyaz yapar.
+
+        kutu: {"cerceve": Frame, "radyo": Radiobutton, "etiketler": [Label, ...]}
+        """
+        if secili:
+            zemin = s.ACIK_YESIL
+            kutu["cerceve"].config(bg=zemin, highlightbackground=s.YESIL, highlightthickness=2)
+        else:
+            zemin = "white"
+            kutu["cerceve"].config(bg=zemin, highlightbackground=s.KENAR, highlightthickness=1)
+        kutu["radyo"].config(bg=zemin, activebackground=zemin)
+        for etiket in kutu["etiketler"]:
+            etiket.config(bg=zemin)
 
     def _ara_toplam_yaz(self):
-        if hasattr(self, "ara_toplam") and self.ara_toplam.winfo_exists():
-            self.ara_toplam.config(text=s.para(self._ucret()) if self.oda else "–")
+        if self.oda is None:
+            self.ara_toplam.config(text="–")
+        else:
+            self.ara_toplam.config(text=s.para(self._ucret()))
 
     def _oda_ileri(self):
         if self.oda is None:
@@ -345,7 +380,9 @@ class Sihirbaz(tk.Frame):
         izgara = tk.Frame(k, bg="white")
         izgara.grid(row=3, column=0, columnspan=2, sticky="we", pady=(4, 10))
         izgara.columnconfigure((0, 1, 2), weight=1, uniform="p")
-        self.saglayici_kutulari = {ad: self._saglayici_kutusu(izgara, ad, i) for i, ad in enumerate(SAGLAYICILAR)}
+        self.saglayici_kutulari = {}
+        for i, ad in enumerate(SAGLAYICILAR):
+            self.saglayici_kutulari[ad] = self._saglayici_kutusu(izgara, ad, i)
         self._saglayici_boya()
 
         self._alan(k, "kart_sahibi", "Kart üzerindeki isim", 4, 0, sutun_say=2, padx=0)
@@ -378,29 +415,31 @@ class Sihirbaz(tk.Frame):
     def _saglayici_kutusu(self, ust, ad, i):
         kutu = tk.Frame(ust, bg="white", padx=4, pady=7, highlightthickness=1, cursor="hand2")
         kutu.grid(row=i // 3, column=i % 3, sticky="nsew", padx=(0 if i % 3 == 0 else 6, 0), pady=(0, 6))
-        rb = tk.Radiobutton(kutu, variable=self.saglayici, value=ad, bd=0, highlightthickness=0,
-                            command=self._saglayici_boya)
-        rb.pack(side="left")
+        radyo = tk.Radiobutton(kutu, variable=self.saglayici, value=ad, bd=0, highlightthickness=0,
+                               selectcolor="white", command=self._saglayici_boya)
+        radyo.pack(side="left")
+        etiketler = []
         logo = self._logo(ad)
         if logo:
-            parcalar = [kutu, rb, tk.Label(kutu, image=logo, bg="white")]
-            parcalar[-1].pack(side="left", padx=(6, 0))
-            if ad != "iyzico":      # diğer logolar sadece simge; adı da yaz
-                parcalar.append(tk.Label(kutu, text=ad, bg="white", fg=s.METIN, anchor="w"))
-                parcalar[-1].pack(side="left", padx=(6, 0))
-        else:   # logo dosyası yoksa renkli baş harf + ad
+            etiketler.append(tk.Label(kutu, image=logo, bg="white"))
+        else:       # logo dosyası yoksa renkli baş harf (rengi değişmesin diye etiketler'e girmez)
             tk.Label(kutu, text=ad[0], bg=SAGLAYICI_RENK[ad], fg="white", font="KucukKalin", width=2).pack(
-                side="left", padx=(2, 5))
-            parcalar = [kutu, rb, tk.Label(kutu, text=ad, bg="white", fg=s.METIN, anchor="w")]
-            parcalar[-1].pack(side="left")
-        for w in parcalar:
-            w.bind("<Button-1>", lambda e: (self.saglayici.set(ad), self._saglayici_boya()))
-        return parcalar
+                side="left", padx=(2, 0))
+        if logo is None or ad != "iyzico":      # iyzico logosunda ad zaten yazıyor
+            etiketler.append(tk.Label(kutu, text=ad, bg="white", fg=s.METIN, anchor="w"))
+        for etiket in etiketler:
+            etiket.pack(side="left", padx=(6, 0))
+
+        for w in [kutu, radyo] + etiketler:
+            w.bind("<Button-1>", lambda e: self._saglayici_secildi(ad))
+        return {"cerceve": kutu, "radyo": radyo, "etiketler": etiketler}
+
+    def _saglayici_secildi(self, ad):
+        self.saglayici.set(ad)
+        self._saglayici_boya()
 
     def _logo(self, ad):
-        """arayuz/logolar/<ad>.png (küçük harf); Tk görseli silinmesin diye self.logolar'da tutulur."""
-        if not hasattr(self, "logolar"):
-            self.logolar = {}
+        """arayuz/logolar/<ad>.png (küçük harf); dosya yoksa veya bozuksa None."""
         yol = os.path.join(LOGO_KLASORU, ad.lower() + ".png")
         if ad not in self.logolar and os.path.exists(yol):
             try:
@@ -410,54 +449,71 @@ class Sihirbaz(tk.Frame):
         return self.logolar.get(ad)
 
     def _saglayici_boya(self):
-        for ad, parcalar in self.saglayici_kutulari.items():
-            secili = self.saglayici.get() == ad
-            renk = s.ACIK_YESIL if secili else "white"
-            parcalar[0].config(highlightbackground=s.YESIL if secili else s.KENAR, highlightthickness=2 if secili else 1)
-            for w in parcalar:
-                w.config(bg=renk)
-            parcalar[1].config(activebackground=renk, selectcolor="white")
+        for ad, kutu in self.saglayici_kutulari.items():
+            self._kutu_boya(kutu, secili=self.saglayici.get() == ad)
 
     def _kart_ciz(self):
-        c = self.kart_tuval
-        if c is None or not c.winfo_exists():
-            return
+        """Kart bilgisi her değiştiğinde çağrılır: kart resmi, rozetler ve numaranın altındaki bilgi.
+
+        Buradaki sadece yazarken gösterilen ön bilgidir; asıl kontrol ödemede Odeme sınıfındadır.
+        """
+        if self.kart_tuval is None or not self.kart_tuval.winfo_exists():
+            return      # ödeme adımında değiliz
         rakamlar = "".join(ch for ch in self.v["kart_no"].get() if ch.isdigit())[:16]
-        tur = kart_turu_bul(rakamlar) if len(rakamlar) >= 4 or rakamlar.startswith("4") else None
+        tur = None
+        if len(rakamlar) >= 4 or rakamlar.startswith("4"):      # Mastercard için ilk 4 hane gerekir
+            tur = kart_turu_bul(rakamlar)
+        self._kart_resmi(rakamlar, tur)
+        self._rozetleri_boya(tur)
+        self._kart_no_bilgisi(rakamlar, tur)
+
+    def _kart_resmi(self, rakamlar, tur):
+        c = self.kart_tuval
         c.delete("all")
         _yuvarlak_dikdortgen(c, 2, 2, 328, 194, 16, fill="#1f2a44", outline="")
         c.create_rectangle(22, 22, 64, 52, fill="#d4b15a", outline="")
-        dolu = (rakamlar + "•" * 16)[:16]
-        c.create_text(22, 104, anchor="w", fill="white", font="Kart",
-                      text="  ".join(dolu[i:i + 4] for i in range(0, 16, 4)))
+        numara = rakamlar.ljust(16, "•")        # eksik haneler nokta görünür
+        dortlu_gruplar = [numara[0:4], numara[4:8], numara[8:12], numara[12:16]]
+        c.create_text(22, 104, anchor="w", fill="white", font="Kart", text="  ".join(dortlu_gruplar))
+        sahip = self.v["kart_sahibi"].get().strip() or "AD SOYAD"
         c.create_text(22, 152, text="KART SAHİBİ", fill="#c9d3e6", anchor="w", font="Kucuk")
-        c.create_text(22, 170, text=(self.v["kart_sahibi"].get().strip() or "AD SOYAD").upper()[:22],
-                      fill="white", anchor="w", font="Kalin")
+        c.create_text(22, 170, text=sahip.upper()[:22], fill="white", anchor="w", font="Kalin")
+        skt = self.v["skt"].get().strip() or "AA/YY"
         c.create_text(132, 152, text="SKT", fill="#c9d3e6", anchor="w", font="Kucuk")
-        c.create_text(132, 170, text=self.v["skt"].get().strip() or "AA/YY", fill="white", anchor="w",
-                      font="Kalin")
-        if tur:     # gerçek logo yok, sadece metin
-            c.create_text(306, 164, text=tur.upper() if tur == "Visa" else "MASTERCARD", fill="white",
-                          anchor="e", font="KartMarka" if tur == "Visa" else "Kalin")
+        c.create_text(132, 170, text=skt, fill="white", anchor="w", font="Kalin")
+        # gerçek logo yok, sadece metin
+        if tur == "Visa":
+            c.create_text(306, 164, text="VISA", fill="white", anchor="e", font="KartMarka")
+        elif tur == "Mastercard":
+            c.create_text(306, 164, text="MASTERCARD", fill="white", anchor="e", font="Kalin")
 
-        for ad, rozet in self.rozet.items():
-            aktif = ad == tur
-            rozet.config(bg=("#1a3a8f" if ad == "Visa" else "#1f2a22") if aktif else "white",
-                         fg="white" if aktif else s.SOLUK, highlightbackground=s.CIZGI if not aktif else rozet.cget("bg"))
-        alan = self.alanlar.get("kart_no")
-        if not rakamlar:
-            bilgi, renk = "", s.SOLUK
-        elif tur is None and len(rakamlar) >= 4:
-            bilgi, renk = "Sadece Visa ve Mastercard kabul edilir.", s.HATA
-        elif len(rakamlar) < 16:
-            bilgi, renk = f"Algılanan: {tur}" if tur else "", s.SOLUK
-        elif luhn_gecerli(rakamlar):
-            bilgi, renk = f"Algılanan: {tur} (BIN {rakamlar[:6]}) · Luhn kontrolü geçti", s.YESIL
-        else:
-            bilgi, renk = "Kart numarası geçersiz (Luhn kontrolü geçmedi).", s.HATA
-        if alan:
-            s.kenar_rengi(alan.giris, renk == s.HATA)
-            alan.alt.config(text=bilgi, fg=renk)
+    def _rozetleri_boya(self, tur):
+        """Numaranın yanındaki VISA / MASTERCARD etiketlerinden algılananı renklendirir."""
+        for rozet in self.rozet.values():
+            rozet.config(bg="white", fg=s.SOLUK, highlightbackground=s.CIZGI)
+        if tur == "Visa":
+            self.rozet["Visa"].config(bg=VISA_MAVI, fg="white", highlightbackground=VISA_MAVI)
+        elif tur == "Mastercard":
+            self.rozet["Mastercard"].config(bg=MASTERCARD_SIYAH, fg="white", highlightbackground=MASTERCARD_SIYAH)
+
+    def _kart_no_bilgisi(self, rakamlar, tur):
+        """Kart numarası kutusunun altındaki yazı: algılanan tür veya kırmızı uyarı."""
+        bilgi = ""
+        renk = s.SOLUK
+        if len(rakamlar) >= 4 and tur is None:
+            bilgi = "Sadece Visa ve Mastercard kabul edilir."
+            renk = s.HATA
+        elif len(rakamlar) == 16 and luhn_gecerli(rakamlar):
+            bilgi = f"Algılanan: {tur} (BIN {rakamlar[:6]}) · Luhn kontrolü geçti"
+            renk = s.YESIL
+        elif len(rakamlar) == 16:
+            bilgi = "Kart numarası geçersiz (Luhn kontrolü geçmedi)."
+            renk = s.HATA
+        elif tur:
+            bilgi = f"Algılanan: {tur}"
+        alan = self.alanlar["kart_no"]
+        s.kenar_rengi(alan.giris, renk == s.HATA)
+        alan.alt.config(text=bilgi, fg=renk)
 
     def _odeme_ileri(self):
         v = {ad: deg.get() for ad, deg in self.v.items()}
@@ -496,10 +552,15 @@ class Sihirbaz(tk.Frame):
             ("Ödenen", s.para(r.toplam_ucret)),
         ]
         for i, (ad, deger) in enumerate(satirlar):
-            son = i == len(satirlar) - 1
-            s.etiket(k, ad, s.SOLUK, font="Kalin" if son else None).grid(row=i, column=0, sticky="w", pady=3)
-            s.etiket(k, deger, font="AraBaslik" if son else ("Kalin" if i == 0 else None)).grid(
-                row=i, column=1, sticky="w", padx=(50, 0))
+            ad_fontu = None
+            deger_fontu = None
+            if ad == "Rezervasyon No":
+                deger_fontu = "Kalin"
+            elif ad == "Ödenen":
+                ad_fontu = "Kalin"
+                deger_fontu = "AraBaslik"
+            s.etiket(k, ad, s.SOLUK, font=ad_fontu).grid(row=i, column=0, sticky="w", pady=3)
+            s.etiket(k, deger, font=deger_fontu).grid(row=i, column=1, sticky="w", padx=(50, 0))
 
 
 def _yuvarlak_dikdortgen(c, x1, y1, x2, y2, r, **kw):
@@ -510,8 +571,9 @@ def _yuvarlak_dikdortgen(c, x1, y1, x2, y2, r, **kw):
 
 # ---------------------------------------------------------------- Rezervasyonlarım
 
-SUTUNLAR = [("Rez. No", 110), ("Oda", 180), ("Giriş", 130), ("Çıkış", 130), ("Tutar", 110), ("Durum", 130),
-            ("", 110)]
+# (başlık, en az genişlik); başlıksız son sütun İptal Et düğmesi içindir
+SUTUNLAR = [("Rez. No", 75), ("Misafir", 160), ("Oda", 135), ("Giriş", 95), ("Çıkış", 95), ("Gece", 55),
+            ("Tutar", 95), ("Durum", 95), ("", 85)]
 
 
 class Rezervasyonlarim(tk.Frame):
@@ -533,8 +595,8 @@ class Rezervasyonlarim(tk.Frame):
         s.etiket(govde, "Rezervasyonlarım", font="Baslik").pack(anchor="w", pady=(0, 14))
         ara = s.kart(govde, padx=18, pady=14)
         ara.pack(fill="x")
-        self.telefon, self.rez_no = tk.StringVar(), tk.StringVar()
-        (self.rez_no if anahtar.upper().startswith("R") else self.telefon).set(anahtar)
+        self.telefon = tk.StringVar()
+        self.rez_no = tk.StringVar(value=anahtar)      # Onay ekranından gelinince numara hazır yazılı
         self.alan_tel = s.Alan(ara, "Telefon", self.telefon, 0, 0, genislik=26, padx=(0, 14))
         self.alan_rez = s.Alan(ara, "veya Rezervasyon No", self.rez_no, 0, 1, genislik=16, padx=(0, 14))
         s.ana_buton(ara, "Getir", self.getir).grid(row=0, column=2, sticky="w", pady=(8, 0))
@@ -545,33 +607,53 @@ class Rezervasyonlarim(tk.Frame):
         self.mesaj.pack(side="bottom", anchor="w", pady=(8, 0))
         tablo = tk.Frame(govde, bg="white", highlightthickness=1, highlightbackground=s.KENAR)
         tablo.pack(fill="both", expand=True, pady=(14, 0))
-        self._satir(tablo, [b for b, _ in SUTUNLAR], baslik=True)
+        self._baslik_satiri(tablo)
         self.liste = s.KaydirmaliAlan(tablo, "white")
         self.liste.pack(fill="both", expand=True)
         self.alan_tel.giris.focus_set()
         if anahtar:
             self.getir()
 
-    def _satir(self, ust, degerler, baslik=False, durum=None, rez=None):
-        bg = s.ZEMIN if baslik else "white"
-        satir = tk.Frame(ust, bg=bg, padx=14)
+    def _bos_satir(self, ust, zemin):
+        """Sütun genişlikleri ayarlı boş satır; başlık ve kayıt satırları aynı hizada durur."""
+        satir = tk.Frame(ust, bg=zemin, padx=14)
         satir.pack(fill="x")
-        for i, ((_, genislik), deger) in enumerate(zip(SUTUNLAR, degerler)):
+        for i, (_, genislik) in enumerate(SUTUNLAR):
             satir.columnconfigure(i, minsize=genislik)
-            if i == 6:
-                if deger:
-                    tk.Button(satir, text="İptal Et", command=lambda: self.iptal(rez), bg="white", fg=s.HATA,
-                              activebackground="#fbeceb", activeforeground=s.HATA, relief="flat", bd=0,
-                              highlightthickness=1, highlightbackground="#d79a94", padx=12, pady=2,
-                              cursor="hand2").grid(row=0, column=i, sticky="w", pady=4)
-                continue
-            renk = s.YESIL if durum == "Aktif" and i == 5 else (s.SOLUK if durum and durum != "Aktif" else s.METIN)
-            lbl = tk.Label(satir, text=deger, bg=bg, fg=renk, anchor="w",
-                           font="Kalin" if baslik or (i == 5 and durum == "Aktif") else "Normal")
-            lbl.grid(row=0, column=i, sticky="we", pady=9)
-            if rez:
-                lbl.bind("<Button-1>", lambda e: self._sec(rez.rez_no))
-        tk.Frame(ust, bg=s.PASIF, height=1).pack(fill="x")
+        tk.Frame(ust, bg=s.PASIF, height=1).pack(fill="x")      # alttaki ince çizgi
+        return satir
+
+    def _baslik_satiri(self, ust):
+        satir = self._bos_satir(ust, s.ZEMIN)
+        for i, (baslik, _) in enumerate(SUTUNLAR):
+            s.etiket(satir, baslik, font="Kalin").grid(row=0, column=i, sticky="we", pady=9)
+
+    def _rezervasyon_satiri(self, ust, r):
+        satir = self._bos_satir(ust, "white")
+        durum = self.otel.durum_metni(r)
+        try:
+            tip = self.otel.oda_bul(r.oda_no).tip.replace(" Kişilik", "")
+            oda = f"{r.oda_no} · {tip}"
+        except ValueError:          # oda sonradan silinmiş olabilir
+            oda = str(r.oda_no)
+        degerler = [r.rez_no, f"{r.ad} {r.soyad}", oda, s.tarih(r.giris), s.tarih(r.cikis),
+                    r.gece_sayisi, s.para(r.toplam_ucret), durum]
+
+        yazi_rengi = s.METIN
+        if durum != "Aktif":
+            yazi_rengi = s.SOLUK
+        for i, deger in enumerate(degerler):
+            genislik = SUTUNLAR[i][1]
+            etiket = s.etiket(satir, deger, yazi_rengi, wraplength=genislik - 5)    # uzun ad alt satıra geçer
+            etiket.grid(row=0, column=i, sticky="we", pady=9)
+            etiket.bind("<Button-1>", lambda e: self._sec(r.rez_no))
+
+        if durum == "Aktif":
+            etiket.config(fg=s.YESIL, font="Kalin")         # döngüden kalan son etiket: Durum
+            tk.Button(satir, text="İptal Et", command=lambda: self.iptal(r), bg="white", fg=s.HATA,
+                      activebackground="#fbeceb", activeforeground=s.HATA, relief="flat", bd=0,
+                      highlightthickness=1, highlightbackground="#d79a94", padx=12, pady=2,
+                      cursor="hand2").grid(row=0, column=len(degerler), sticky="w", pady=4)
         return satir
 
     def _sec(self, rez_no):
@@ -589,26 +671,27 @@ class Rezervasyonlarim(tk.Frame):
         self.satirlar = {}
         self.alan_tel.hata()
         self.alan_rez.hata()
-        anahtar = self.rez_no.get().strip() or self.telefon.get()
+        # Rezervasyon no yazılmışsa onunla, yoksa telefonla aranır.
+        if self.rez_no.get().strip():
+            anahtar = self.rez_no.get()
+            alan = self.alan_rez
+        else:
+            anahtar = self.telefon.get()
+            alan = self.alan_tel
         try:
             rezler = self.otel.musteri_rezervasyonlari(anahtar)
         except ValueError as e:
-            (self.alan_rez if self.rez_no.get().strip() else self.alan_tel).hata(str(e))
+            alan.hata(str(e))
             self.mesaj.config(text="")
             return
         for r in rezler:
-            try:
-                tip = self.otel.oda_bul(r.oda_no).tip.replace(" Kişilik", "")
-                oda = f"{r.oda_no} · {tip}"
-            except ValueError:          # oda sonradan silinmiş olabilir
-                oda = str(r.oda_no)
-            durum = self.otel.durum_metni(r)
-            self.satirlar[r.rez_no] = self._satir(self.liste.ic, [
-                r.rez_no, oda, s.tarih(r.giris), s.tarih(r.cikis), s.para(r.toplam_ucret), durum,
-                durum == "Aktif"], durum=durum, rez=r)
+            self.satirlar[r.rez_no] = self._rezervasyon_satiri(self.liste.ic, r)
         if self.secili in self.satirlar:
             self._sec(self.secili)
-        self.mesaj.config(text=bilgi or f"{len(rezler)} rezervasyon bulundu.", fg=s.YESIL if bilgi else s.SOLUK)
+        if bilgi:
+            self.mesaj.config(text=bilgi, fg=s.YESIL)
+        else:
+            self.mesaj.config(text=f"{len(rezler)} rezervasyon bulundu.", fg=s.SOLUK)
 
     def iptal(self, r):
         self._sec(r.rez_no)
@@ -622,3 +705,24 @@ class Rezervasyonlarim(tk.Frame):
             self.mesaj.config(text=str(e), fg=s.HATA)
             return
         self.getir(f"{r.rez_no} iptal edildi.")
+
+
+# ---------------------------------------------------------------- Odalarımız
+
+class Odalarimiz(tk.Frame):
+    """Müşterinin tarih girmeden oteldeki bütün odaları görebildiği liste."""
+
+    def __init__(self, uyg):
+        super().__init__(uyg, bg=s.ZEMIN, padx=40, pady=20)
+        s.etiket(self, "Odalarımız", font="Baslik").pack(anchor="w", pady=(0, 14))
+        alt = tk.Frame(self, bg=s.ZEMIN)
+        alt.pack(side="bottom", fill="x", pady=(14, 0))
+        s.baglanti(alt, "Ana menüye dön", uyg.acilis).pack(side="left")
+        s.ana_buton(alt, "Rezervasyon Yap", uyg.yeni_rezervasyon).pack(side="right")
+
+        cerceve, agac = s.tablo(self, [("no", "Oda No", 90), ("tip", "Tip", 150), ("kapasite", "Kapasite", 110),
+                                       ("fiyat", "Gecelik Fiyat", 140), ("ozellik", "Özellikler", 300)])
+        cerceve.pack(fill="both", expand=True)
+        for o in uyg.otel.odalar:
+            agac.insert("", "end", values=(o.oda_no, o.tip, f"{o.kapasite} kişi", s.para(o.gecelik_fiyat),
+                                           o.ozellikler))

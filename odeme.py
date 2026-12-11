@@ -6,6 +6,8 @@ dışarıya sadece kart türü, son 4 hane ve işlem numarası verilir.
 import uuid
 from datetime import date
 
+from modeller import AlanHatasi
+
 SAGLAYICILAR = ["iyzico", "PayTR", "Param", "Sipay", "Stripe"]  # hepsi taklit edilir, gerçek ödeme yok
 
 
@@ -49,20 +51,20 @@ class Odeme:
         return self._bugun or date.today()
 
     def kart_kontrol(self, kart_no, skt, cvv):
-        """Hatalıysa ValueError; geçerliyse (temiz numara, kart türü) döner."""
+        """Hatalıysa AlanHatasi; geçerliyse (temiz numara, kart türü) döner."""
         numara = str(kart_no).replace(" ", "").replace("-", "")
         if not numara.isdigit() or len(numara) != 16:
-            raise ValueError("Kart numarası 16 rakam olmalı.")
+            raise AlanHatasi("Kart numarası 16 rakam olmalı.", "kart_no")
         tur = kart_turu_bul(numara)
         if tur is None:
-            raise ValueError("Sadece Visa ve Mastercard kabul edilir.")
+            raise AlanHatasi("Sadece Visa ve Mastercard kabul edilir.", "kart_no")
         if not luhn_gecerli(numara):
-            raise ValueError("Kart numarası geçersiz.")
+            raise AlanHatasi("Kart numarası geçersiz.", "kart_no")
         if not son_kullanma_gecerli(str(skt), self.bugun):
-            raise ValueError("Son kullanma tarihi AA/YY biçiminde ve geçmemiş olmalı.")
+            raise AlanHatasi("Son kullanma tarihi AA/YY biçiminde ve geçmemiş olmalı.", "skt")
         cvv = str(cvv).strip()
         if not cvv.isdigit() or len(cvv) != 3:
-            raise ValueError("CVV 3 rakam olmalı.")
+            raise AlanHatasi("CVV 3 rakam olmalı.", "cvv")
         return numara, tur
 
     def ode(self, saglayici, kart_no, skt, cvv, tutar):

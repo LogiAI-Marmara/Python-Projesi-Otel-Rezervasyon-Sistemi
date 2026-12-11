@@ -1,6 +1,7 @@
 """JsonDepo: bir JSON dosyasını okur ve yazar."""
 import json
 import os
+import shutil
 
 
 class JsonDepo:
@@ -12,12 +13,23 @@ class JsonDepo:
     def yukle(self):
         try:
             with open(self.yol, encoding="utf-8") as f:
-                return json.load(f)
+                veri = json.load(f)
         except FileNotFoundError:
             self.uyari = f"{os.path.basename(self.yol)} bulunamadı, boş veriyle başlanıyor."
-        except json.JSONDecodeError:
-            self.uyari = f"{os.path.basename(self.yol)} bozuk, boş veriyle başlanıyor."
-        return self.varsayilan
+            return self.varsayilan
+        except ValueError:            # JSON biçimi veya karakter kodlaması bozuk
+            self.bozuk_bildir("bozuk, boş veriyle başlanıyor")
+            return self.varsayilan
+        if not isinstance(veri, type(self.varsayilan)):      # liste beklenirken sözlük gelmesi gibi
+            self.bozuk_bildir("bozuk, boş veriyle başlanıyor")
+            return self.varsayilan
+        return veri
+
+    def bozuk_bildir(self, sorun):
+        """Uyarı yazar ve dosyayı .bozuk adıyla kopyalar; sonraki kayıt eski veriyi yok etmesin."""
+        yedek = self.yol + ".bozuk"
+        shutil.copy(self.yol, yedek)
+        self.uyari = f"{os.path.basename(self.yol)} {sorun}. Eski dosya: {os.path.basename(yedek)}"
 
     def kaydet(self, veri):
         os.makedirs(os.path.dirname(self.yol), exist_ok=True)

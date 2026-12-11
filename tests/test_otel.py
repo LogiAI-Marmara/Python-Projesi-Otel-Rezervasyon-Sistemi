@@ -6,16 +6,17 @@ import os
 import sys
 import tempfile
 import unittest
-import zipfile
 from datetime import date
+
+from openpyxl import load_workbook
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from depo import JsonDepo  # noqa: E402
-from modeller import Rezervasyon  # noqa: E402
+from modeller import AlanHatasi, Rezervasyon  # noqa: E402
 from odeme import Odeme, kart_turu_bul, luhn_gecerli  # noqa: E402
-from otel import Otel, tarihler_cakisiyor_mu, ucret_hesapla  # noqa: E402
-from rapor import excel_raporu_yaz, excel_sayfalari  # noqa: E402
+from otel import Otel, kesisen_gece, tarihler_cakisiyor_mu, ucret_hesapla  # noqa: E402
+from rapor import excel_raporu_yaz  # noqa: E402
 
 BUGUN = date(2026, 11, 1)
 ADRES = {"adres": "Caferağa Mah. Moda Cad. No:10 D:3", "il": "İstanbul", "ilce": "Kadıköy", "posta_kodu": "34710", "ulke": "Türkiye"}
@@ -49,6 +50,12 @@ class CakismaFonksiyonuTesti(unittest.TestCase):
 
     def test_ucret(self):
         self.assertEqual(ucret_hesapla(1800, d(10), d(13)), 5400)
+
+    def test_kesisen_gece(self):         # konaklama 10–15
+        self.assertEqual(kesisen_gece(d(10), d(15), d(1), d(30)), 5)    # tamamı içeride
+        self.assertEqual(kesisen_gece(d(10), d(15), d(13), d(30)), 2)   # başı taşıyor
+        self.assertEqual(kesisen_gece(d(10), d(15), d(1), d(11)), 1)    # sonu taşıyor
+        self.assertEqual(kesisen_gece(d(10), d(15), d(15), d(30)), 0)   # çıkış günü sayılmaz
 
 
 class OtelTesti(unittest.TestCase):
@@ -119,11 +126,29 @@ class OtelTesti(unittest.TestCase):
         self.rez(d(10), d(15))                         # 201: 10-14 geceleri dolu
         iptal = self.rez(d(1), d(3), oda=101, kisi=1)
         self.otel.rezervasyon_iptal(iptal.rez_no)      # iptal sayılmaz
-        self.assertEqual(self.otel.donem_doluluk_orani(d(10), d(14)), 50.0)  # 5 / (2 x 5)
-        self.assertEqual(self.otel.donem_doluluk_orani(d(1), d(10)), 5.0)    # taşan: 1 / (2 x 10)
-        self.assertEqual(self.otel.donem_doluluk_orani(d(15), d(20)), 0.0)   # çıkış günü boş
+        self.assertEqual(self.otel.donem_raporu(d(10), d(14))["doluluk"], 50.0)  # 5 / (2 x 5)
+        self.assertEqual(self.otel.donem_raporu(d(1), d(10))["doluluk"], 5.0)    # taşan: 1 / (2 x 10)
+        self.assertEqual(self.otel.donem_raporu(d(15), d(20))["doluluk"], 0.0)   # çıkış günü boş
         with self.assertRaisesRegex(ValueError, "önce olamaz"):
-            self.otel.donem_doluluk_orani(d(14), d(10))
+            self.otel.donem_raporu(d(14), d(10))
+
+    def test_musteri_listesi_ve_arama(self):
+        r = self.rez(d(10), d(15))
+        self.assertEqual(self.otel.musteriler()[0]["telefon"], "05321234567")
+        for aranan in ["r0001", "ayşe yılmaz", "0532123", "201"]:
+            self.assertEqual(self.otel.musteriler(aranan)[0]["rez_no"], r.rez_no)
+        self.assertEqual(self.otel.musteriler("mehmet"), [])
+        self.rez(d(20), d(21))                         # aynı telefon: tek müşteri
+        self.assertEqual(self.otel.istatistik()["toplam_musteri"], 1)
+
+    def test_hata_dogru_kutuya_gider(self):
+        for hatali, alan in [({"giris": "bozuk"}, "giris"), ({"cikis": d(9)}, "cikis"),
+                             ({"kisi": "iki"}, "kisi"), ({"eposta": "x"}, "eposta"),
+                             ({"adres": {**ADRES, "il": ""}}, "il"), ({"kart": {**KART, "cvv": "1"}}, "cvv")]:
+            bilgiler = {"giris": d(10), "cikis": d(12), **hatali}
+            with self.assertRaises(AlanHatasi) as hata:
+                self.rez(**bilgiler)
+            self.assertEqual(hata.exception.alan, alan)
 
     def test_15_guncelleme_cakismasi(self):
         self.rez(d(10), d(15))
@@ -214,40 +239,42 @@ class OtelTesti(unittest.TestCase):
         self.assertEqual(rapor["iptal_tutari"], 3600)
         self.assertEqual(rapor["gelir"], 5400 + 2400)
         self.assertEqual((rapor["dolu_gece"], rapor["oda_gece"]), (4, 2 * 28))
-        self.assertAlmostEqual(rapor["doluluk"], self.otel.donem_doluluk_orani("01.11.2026", "28.11.2026"))
+        self.assertAlmostEqual(rapor["doluluk"], 4 / 56 * 100)
         cift = next(t for t in rapor["tipler"] if t["tip"] == "Çift Kişilik")
         self.assertEqual((cift["oda_sayisi"], cift["dolu_gece"], cift["gelir"]), (1, 3, 5400))
         with self.assertRaises(ValueError):
             self.otel.donem_raporu("10.11.2026", "01.11.2026")
 
     def test_excel_raporu(self):
-        self.rez(d(10), d(13))
+        r = self.rez(d(10), d(13))
+        r.notu = "=1+1"
         iptal = self.rez(d(14), d(16))
         self.otel.rezervasyon_iptal(iptal.rez_no)
-        sayfalar = {s["ad"]: s for s in excel_sayfalari(self.otel, "01.11.2026", "30.11.2026")}
-        self.assertEqual(list(sayfalar), ["Özet", "Oda Tipleri", "Odalar", "Rezervasyonlar",
-                                          "Günlük Doluluk", "Müşteriler"])
-        self.assertEqual(sayfalar["Oda Tipleri"]["satirlar"][-1][5], 5400)       # Toplam satırı geliri
-        self.assertEqual(sayfalar["Rezervasyonlar"]["gri"], {1})                 # iptal gri
-        self.assertEqual(sayfalar["Rezervasyonlar"]["satirlar"][0][13], "Visa •••• 1111")
-        self.assertEqual(len(sayfalar["Günlük Doluluk"]["satirlar"]), 30)
-        self.assertEqual(sayfalar["Müşteriler"]["satirlar"], [["Ayşe Yılmaz", "05321234567",
-                                                              "ayse@ornek.com", 2, 1, 5400]])
         yol = os.path.join(self.klasor, "rapor.xlsx")
         excel_raporu_yaz(self.otel, "01.11.2026", "30.11.2026", yol)
-        with zipfile.ZipFile(yol) as z:
-            self.assertIn("Müşteriler", z.read("xl/workbook.xml").decode())
-            self.assertIn("ayse@ornek.com", z.read("xl/worksheets/sheet4.xml").decode())
+        kitap = load_workbook(yol)
+        self.assertEqual(kitap.sheetnames, ["Özet", "Oda Tipleri", "Odalar", "Rezervasyonlar",
+                                            "Günlük Doluluk", "Müşteriler"])
+        tipler = kitap["Oda Tipleri"]
+        self.assertEqual(tipler.cell(tipler.max_row, 6).value, 5400)             # Toplam satırı geliri
+        rezler = kitap["Rezervasyonlar"]
+        self.assertEqual(rezler["N2"].value, "Visa •••• 1111")
+        self.assertEqual(rezler["Q2"].data_type, "s")                            # not formül olmadı
+        self.assertEqual(rezler["A3"].font.color.rgb, "00808080")                # iptal gri
+        self.assertEqual(kitap["Günlük Doluluk"].max_row, 31)                    # başlık + 30 gün
+        musteri = [hucre.value for hucre in kitap["Müşteriler"][2]]
+        self.assertEqual(musteri, ["Ayşe Yılmaz", "05321234567", "ayse@ornek.com", 2, 1, 5400])
         with self.assertRaises(ValueError):
-            excel_sayfalari(self.otel, "10.11.2026", "01.11.2026")
+            excel_raporu_yaz(self.otel, "10.11.2026", "01.11.2026", yol)
 
     def test_oda_yonetimi(self):
         self.otel.oda_ekle("106", "Tek Kişilik", "1", "1300", " Klima ")
         self.assertEqual(self.otel.oda_bul(106).ozellikler, "Klima")
         with self.assertRaisesRegex(ValueError, "zaten var"):
             self.otel.oda_ekle(101, "Tek Kişilik", 1, 1200)
-        with self.assertRaisesRegex(ValueError, "Fiyat"):
-            self.otel.oda_guncelle(101, "Tek Kişilik", 1, "-5")
+        for fiyat in ["-5", "0", "abc", "nan", "inf"]:
+            with self.assertRaisesRegex(ValueError, "Fiyat"):
+                self.otel.oda_guncelle(101, "Tek Kişilik", 1, fiyat)
         self.rez(d(10), d(12))
         with self.assertRaisesRegex(ValueError, "silinemez"):
             self.otel.oda_sil(201)
@@ -270,11 +297,16 @@ class OtelTesti(unittest.TestCase):
             self.otel.admin_dogrula("admin", "yanlis")
 
     def test_bozuk_dosya(self):
-        with open(os.path.join(self.klasor, "rezervasyonlar.json"), "w") as f:
-            f.write("{bozuk")
-        otel = Otel(self.klasor)
-        self.assertEqual(otel.rezervasyonlar, [])
-        self.assertTrue(any("bozuk" in u for u in otel.uyarilar()))
+        yol = os.path.join(self.klasor, "rezervasyonlar.json")
+        for icerik in ["{bozuk", '{"liste": "değil"}', '[{"rez_no": "R0001"}]']:   # son: eksik alanlı kayıt
+            with open(yol, "w", encoding="utf-8") as f:
+                f.write(icerik)
+            otel = Otel(self.klasor)
+            self.assertEqual(otel.rezervasyonlar, [])
+            self.assertTrue(any("rezervasyonlar.json" in u for u in otel.uyarilar()))
+            otel.kaydet()                              # asıl dosya değişse de yedekte eski veri durur
+            with open(yol + ".bozuk", encoding="utf-8") as f:
+                self.assertEqual(f.read(), icerik)
 
 
 class OrnekVeriTesti(unittest.TestCase):
@@ -292,10 +324,6 @@ class OrnekVeriTesti(unittest.TestCase):
         self.assertTrue(any(r.giris <= bugun < r.cikis for r in rezler))   # bugün dolu oda var
         self.assertTrue(all("@" in r.eposta and r.odeme["islem_no"].startswith("ISL-")
                             for r in rezler))
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class OdemeTesti(unittest.TestCase):
@@ -337,3 +365,7 @@ class OdemeTesti(unittest.TestCase):
         self.assertRegex(sonuc["islem_no"], r"^ISL-[0-9A-F]{8}$")
         with self.assertRaisesRegex(ValueError, "sağlayıcı"):
             self.odeme.ode("Bilinmeyen", "4111111111111111", "12/28", "123", 100)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,14 +1,17 @@
-"""Yönetici paneli (taslak: Seçenek 1, klasik ttk): giriş penceresi ve Odalar / Rezervasyonlar / Raporlar sekmeleri.
+"""Yönetici paneli: giriş penceresi ve sekmeler.
 
+Sekmeler: Odalar, Rezervasyonlar, Müşteriler, Günlük Durum, Raporlar. Her sekmenin
+yenile() metodu tabloyu Otel'deki güncel veriden yeniden doldurur.
 Uyarılar alttaki şeritte kırmızı, bilgi mesajları gri gösterilir.
 """
+import calendar
 import tkinter as tk
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import datetime
 from tkinter import filedialog, messagebox, ttk
 
 from modeller import ODA_TIPLERI
-from rapor import excel_raporu_yaz
+from otel import tarih_coz
 
 from . import stil as s
 
@@ -65,10 +68,13 @@ class YoneticiPaneli(tk.Frame):
         self.durum_cizgi.pack(side="bottom", fill="x")
         self.defter = ttk.Notebook(self)
         self.defter.pack(fill="both", expand=True, padx=12, pady=(10, 10))
-        self.sekmeler = [OdalarSekmesi(self.defter, self), RezervasyonlarSekmesi(self.defter, self),
-                         RaporlarSekmesi(self.defter, self)]
-        for sekme, ad in zip(self.sekmeler, ["Odalar", "Rezervasyonlar", "Raporlar"]):
+        self.sekmeler = []
+        for ad, sinif in [("Odalar", OdalarSekmesi), ("Rezervasyonlar", RezervasyonlarSekmesi),
+                          ("Müşteriler", MusterilerSekmesi), ("Günlük Durum", GunlukDurumSekmesi),
+                          ("Raporlar", RaporlarSekmesi)]:
+            sekme = sinif(self.defter, self)
             self.defter.add(sekme, text=ad)
+            self.sekmeler.append(sekme)
         # Menü çubuğu yok; çıkış düğmesi sekmelerin hizasında sağ üstte
         ttk.Button(self, text="Çıkış Yap", command=uyg.acilis).place(relx=1, x=-12, y=8, anchor="ne")
         # Bir sekmedeki değişiklik (oda silme, iptal) diğerine geçince görünsün
@@ -96,10 +102,13 @@ class YoneticiPaneli(tk.Frame):
         except ValueError as e:
             self.mesaj(str(e), hata=True)
             return False
+        self.hepsini_yenile(basari_mesaji)
+        return True
+
+    def hepsini_yenile(self, mesaj):
         for sekme in self.sekmeler:
             sekme.yenile()
-        self.mesaj(basari_mesaji)
-        return True
+        self.mesaj(mesaj)
 
 
 # ---------------------------------------------------------------- Odalar
@@ -174,9 +183,11 @@ class OdalarSekmesi(ttk.Frame):
         if not secili:
             return
         o = self.otel.oda_bul(secili[0])
-        for ad, deger in zip(("no", "tip", "kap", "fiyat", "ozellik"),
-                             (o.oda_no, o.tip, o.kapasite, o.gecelik_fiyat, o.ozellikler)):
-            self.v[ad].set(deger)
+        self.v["no"].set(o.oda_no)
+        self.v["tip"].set(o.tip)
+        self.v["kap"].set(o.kapasite)
+        self.v["fiyat"].set(o.gecelik_fiyat)
+        self.v["ozellik"].set(o.ozellikler)
         self.form.config(text=f"Oda Bilgileri (seçili: {o.oda_no})")
 
     def _alanlar(self):
@@ -239,16 +250,17 @@ class RezervasyonlarSekmesi(ttk.Frame):
         ozet = ttk.LabelFrame(self, text="Özet", padding=(12, 4, 12, 8))
         ozet.pack(side="bottom", fill="x", pady=(14, 0))
         self.ozet = {}
-        for ad, baslik in [("oda", "Toplam oda:"), ("dolu", "Bugün dolu:"), ("doluluk", "Doluluk:"),
-                           ("aktif", "Aktif rezervasyon:"), ("gelir", "Toplam gelir (iptaller hariç):")]:
+        for ad, baslik in [("oda", "Oda:"), ("dolu", "Bugün dolu:"), ("bos", "Boş:"), ("doluluk", "Doluluk:"),
+                           ("rez", "Rezervasyon:"), ("aktif", "Aktif:"), ("iptal", "İptal:"),
+                           ("musteri", "Müşteri:"), ("gelir", "Gelir (iptaller hariç):")]:
             ttk.Label(ozet, text=baslik).pack(side="left")
             self.ozet[ad] = ttk.Label(ozet, style="Kalin.TLabel")
-            self.ozet[ad].pack(side="left", padx=(4, 30))
+            self.ozet[ad].pack(side="left", padx=(4, 16))
 
         cerceve, self.agac = s.tablo(self, [
-            ("no", "Rez. No", 90), ("musteri", "Müşteri", 160), ("oda", "Oda", 70), ("giris", "Giriş", 130),
-            ("cikis", "Çıkış", 130), ("gece", "Gece", 70), ("tutar", "Tutar", 110), ("durum", "Durum", 90)],
-            yukseklik=10)
+            ("no", "Rez. No", 90), ("musteri", "Müşteri", 160), ("oda", "Oda", 70), ("giris", "Giriş", 120),
+            ("cikis", "Çıkış", 120), ("gece", "Gece", 60), ("kisi", "Kişi", 60), ("tutar", "Tutar", 110),
+            ("durum", "Durum", 90)], yukseklik=10)
         cerceve.pack(fill="both", expand=True)
         self.agac.tag_configure("iptal", foreground=s.PASIF_SATIR)
         self.agac.bind("<Double-1>", lambda e: self.detay())
@@ -268,16 +280,26 @@ class RezervasyonlarSekmesi(ttk.Frame):
         for r in rezler:
             self.agac.insert("", "end", iid=r.rez_no, tags=() if r.aktif_mi else ("iptal",), values=(
                 r.rez_no, f"{r.ad} {r.soyad}", r.oda_no, s.tarih(r.giris), s.tarih(r.cikis),
-                r.gece_sayisi, s.para(r.toplam_ucret), r.durum))
+                r.gece_sayisi, r.kisi_sayisi, s.para(r.toplam_ucret), r.durum))
         if secili and self.agac.exists(secili[0]):
             self.agac.selection_set(secili[0])
             self.agac.see(secili[0])
         self.durum_metni = f"{len(rezler)} kayıt listelendi · veriler: rezervasyonlar.json"
-        self.ozet["oda"].config(text=len(self.otel.odalar))
-        self.ozet["dolu"].config(text=len(self.otel.dolu_odalar()))
+        self._ozeti_yaz()
+
+    def _ozeti_yaz(self):
+        oda = len(self.otel.odalar)
+        dolu = len(self.otel.dolu_odalar())
+        sayilar = self.otel.istatistik()
+        self.ozet["oda"].config(text=oda)
+        self.ozet["dolu"].config(text=dolu)
+        self.ozet["bos"].config(text=oda - dolu)
         self.ozet["doluluk"].config(text=s.yuzde(self.otel.doluluk_orani()))
-        self.ozet["aktif"].config(text=len(self.otel.aktif_rezervasyonlar()))
-        self.ozet["gelir"].config(text=s.para(self.otel.toplam_gelir()))
+        self.ozet["rez"].config(text=sayilar["toplam_rezervasyon"])
+        self.ozet["aktif"].config(text=sayilar["aktif_rezervasyon"])
+        self.ozet["iptal"].config(text=sayilar["iptal_rezervasyon"])
+        self.ozet["musteri"].config(text=sayilar["toplam_musteri"])
+        self.ozet["gelir"].config(text=s.para(sayilar["toplam_gelir"]))
 
     def _secili(self):
         secili = self.agac.selection()
@@ -290,10 +312,16 @@ class RezervasyonlarSekmesi(ttk.Frame):
         r = self._secili()
         if r is None:
             return
-        a, o = r.adres, r.odeme
-        adres = ", ".join(x for x in (a.get("adres"), a.get("ilce"), a.get("il"), a.get("posta_kodu"),
-                                      a.get("ulke")) if x) or "-"
-        odeme = f"{o['kart_turu']} •••• {o['son4']} · {o['saglayici']} · {o['islem_no']}" if o else "-"
+        # Eski kayıtlarda adres ve ödeme bilgisi olmayabilir; o zaman "-" yazılır.
+        adres_parcalari = []
+        for alan in ("adres", "ilce", "il", "posta_kodu", "ulke"):
+            if r.adres.get(alan):
+                adres_parcalari.append(r.adres[alan])
+        adres = ", ".join(adres_parcalari) or "-"
+        odeme = "-"
+        if r.odeme:
+            o = r.odeme
+            odeme = f"{o['kart_turu']} •••• {o['son4']} · {o['saglayici']} · {o['islem_no']}"
         try:
             oda = self.otel.oda_bul(r.oda_no)
             oda_metni = f"{r.oda_no} · {oda.tip} ({oda.kapasite} kişilik)"
@@ -367,13 +395,98 @@ class GuncellePenceresi(tk.Toplevel):
 
     def kaydet(self):
         try:
-            r = self.sekme.otel.rezervasyon_guncelle(self.rez.rez_no, *(self.v[k].get() for k in
-                                                                        ("oda", "giris", "cikis", "kisi")))
+            r = self.sekme.otel.rezervasyon_guncelle(
+                self.rez.rez_no, oda_no=self.v["oda"].get(), giris=self.v["giris"].get(),
+                cikis=self.v["cikis"].get(), kisi=self.v["kisi"].get())
         except ValueError as e:
             self.hata.config(text=str(e))
             return
         self.destroy()
-        self.sekme.panel.calistir(lambda: None, f"{r.rez_no} güncellendi. Yeni tutar: {s.para(r.toplam_ucret)}.")
+        self.sekme.panel.hepsini_yenile(f"{r.rez_no} güncellendi. Yeni tutar: {s.para(r.toplam_ucret)}.")
+
+
+# ---------------------------------------------------------------- Müşteriler
+
+class MusterilerSekmesi(ttk.Frame):
+    def __init__(self, defter, panel):
+        super().__init__(defter, padding=12)
+        self.otel = panel.otel
+        self.durum_metni = ""
+
+        filtre = ttk.Frame(self)
+        filtre.pack(fill="x", pady=(0, 10))
+        ttk.Label(filtre, text="Ara (ad, telefon, rez. no, oda no)").pack(side="left")
+        self.ara = tk.StringVar()
+        self.ara.trace_add("write", lambda *_: self.yenile())       # her harfte tablo yenilenir
+        ttk.Entry(filtre, textvariable=self.ara, width=24).pack(side="left", padx=6)
+
+        cerceve, self.agac = s.tablo(self, [
+            ("ad", "Ad", 130), ("soyad", "Soyad", 130), ("telefon", "Telefon", 130), ("eposta", "E-posta", 220),
+            ("rez", "Rez. No", 90), ("oda", "Oda", 70), ("giris", "Giriş", 110), ("cikis", "Çıkış", 110)])
+        cerceve.pack(fill="both", expand=True)
+        self.yenile()
+
+    def yenile(self):
+        musteriler = self.otel.musteriler(self.ara.get())
+        self.agac.delete(*self.agac.get_children())
+        for m in musteriler:
+            self.agac.insert("", "end", values=(m["ad"], m["soyad"], m["telefon"], m["eposta"], m["rez_no"],
+                                                m["oda_no"], s.tarih(m["giris"]), s.tarih(m["cikis"])))
+        self.durum_metni = f"{len(musteriler)} kayıt listelendi · toplam {self.otel.toplam_musteri()} müşteri"
+
+
+# ---------------------------------------------------------------- Günlük Durum
+
+class GunlukDurumSekmesi(ttk.Frame):
+    """Seçilen tarihte hangi oda dolu, hangisi boş, odada kim kalıyor ve doluluk oranı."""
+
+    def __init__(self, defter, panel):
+        super().__init__(defter, padding=12)
+        self.panel, self.otel = panel, panel.otel
+        self.durum_metni = ""
+
+        ust = ttk.Frame(self)
+        ust.pack(fill="x", pady=(0, 10))
+        ttk.Label(ust, text="Tarih (GG.AA.YYYY)").pack(side="left")
+        self.tarih = tk.StringVar(value=s.tarih(self.otel.bugun))
+        kutu = ttk.Entry(ust, textvariable=self.tarih, width=12)
+        kutu.pack(side="left", padx=6)
+        kutu.bind("<Return>", lambda e: self._goster())
+        ttk.Button(ust, text="Göster", command=self._goster).pack(side="left", padx=6)
+        self.ozet = ttk.Label(ust, style="Kalin.TLabel")
+        self.ozet.pack(side="right")
+
+        cerceve, self.agac = s.tablo(self, [
+            ("oda", "Oda No", 90), ("tip", "Tip", 140), ("durum", "Durum", 90), ("musteri", "Müşteri", 180),
+            ("telefon", "Telefon", 130), ("giris", "Giriş", 120), ("cikis", "Çıkış", 120)])
+        cerceve.pack(fill="both", expand=True)
+        self.agac.tag_configure("bos", foreground=s.PASIF_SATIR)
+        self.yenile()
+
+    def _goster(self):
+        if self.yenile():
+            self.panel.mesaj(self.durum_metni)
+
+    def yenile(self):
+        try:
+            gun = tarih_coz(self.tarih.get())
+        except ValueError as e:
+            self.panel.mesaj(str(e), hata=True)
+            return False
+        dolu_odalar = self.otel.dolu_odalar(gun)        # {oda_no: rezervasyon}
+        self.agac.delete(*self.agac.get_children())
+        for o in self.otel.odalar:
+            if o.oda_no in dolu_odalar:
+                r = dolu_odalar[o.oda_no]
+                self.agac.insert("", "end", values=(o.oda_no, o.tip, "Dolu", f"{r.ad} {r.soyad}", r.telefon,
+                                                    s.tarih(r.giris), s.tarih(r.cikis)))
+            else:
+                self.agac.insert("", "end", tags=("bos",), values=(o.oda_no, o.tip, "Boş", "", "", "", ""))
+        bos = len(self.otel.odalar) - len(dolu_odalar)
+        self.ozet.config(text=f"Dolu: {len(dolu_odalar)}   Boş: {bos}   "
+                              f"Doluluk: {s.yuzde(self.otel.doluluk_orani(gun))}")
+        self.durum_metni = f"{s.tarih(gun)} tarihindeki oda durumu"
+        return True
 
 
 # ---------------------------------------------------------------- Raporlar
@@ -384,7 +497,8 @@ class RaporlarSekmesi(ttk.Frame):
         self.panel, self.otel = panel, panel.otel
         self.durum_metni = ""
         bugun = self.otel.bugun
-        ay_sonu = (bugun.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+        ayin_son_gunu = calendar.monthrange(bugun.year, bugun.month)[1]      # 28, 29, 30 veya 31
+        ay_sonu = bugun.replace(day=ayin_son_gunu)
 
         donem = ttk.LabelFrame(self, text="Dönem", padding=(12, 4, 12, 10))
         donem.pack(fill="x")
@@ -399,18 +513,18 @@ class RaporlarSekmesi(ttk.Frame):
 
         kartlar = ttk.Frame(self)
         kartlar.pack(fill="x", pady=14)
-        self.kart = {}
+        self.kart_degeri = {}        # kartlardaki büyük sayı
+        self.kart_aciklamasi = {}    # altındaki soluk yazı
         for i, (ad, baslik) in enumerate([("gelir", "Toplam Gelir"), ("bugun", "Bugünkü Doluluk"),
                                           ("donem", "Dönem Doluluğu"), ("rez", "Rezervasyon"),
                                           ("iptal", "İptal")]):
             k = ttk.LabelFrame(kartlar, text=baslik, padding=(12, 2, 12, 8))
             k.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 10, 0))
             kartlar.columnconfigure(i, weight=1, uniform="k")
-            deger = ttk.Label(k, style="Buyuk.TLabel")
-            deger.pack(anchor="w")
-            alt = ttk.Label(k, style="Soluk.TLabel")
-            alt.pack(anchor="w")
-            self.kart[ad] = (deger, alt)
+            self.kart_degeri[ad] = ttk.Label(k, style="Buyuk.TLabel")
+            self.kart_degeri[ad].pack(anchor="w")
+            self.kart_aciklamasi[ad] = ttk.Label(k, style="Soluk.TLabel")
+            self.kart_aciklamasi[ad].pack(anchor="w")
 
         cerceve, self.agac = s.tablo(self, [
             ("tip", "Oda Tipi", 190), ("oda", "Oda Sayısı", 200), ("gece", "Dolu Gece", 200),
@@ -423,7 +537,17 @@ class RaporlarSekmesi(ttk.Frame):
         if self.yenile():
             self.panel.mesaj(self.durum_metni)
 
+    def _kart_yaz(self, ad, deger, aciklama):
+        self.kart_degeri[ad].config(text=deger)
+        self.kart_aciklamasi[ad].config(text=aciklama)
+
     def _excel(self):
+        # Burada içe aktarılır: openpyxl kurulu olmayan bilgisayarda da program açılsın.
+        try:
+            from rapor import excel_raporu_yaz
+        except ImportError:
+            self.panel.mesaj("Excel için openpyxl gerekli: python -m pip install openpyxl", hata=True)
+            return
         try:
             self.otel.donem_raporu(self.bas.get(), self.bit.get())     # tarihleri önce doğrula
         except ValueError as e:
@@ -447,18 +571,12 @@ class RaporlarSekmesi(ttk.Frame):
         except ValueError as e:
             self.panel.mesaj(str(e), hata=True)
             return False
-        bugun = self.otel.bugun
-        self.kart["gelir"][0].config(text=s.para(r["gelir"]))
-        self.kart["gelir"][1].config(text="iptaller hariç")
-        self.kart["bugun"][0].config(text=s.yuzde(self.otel.doluluk_orani()))
-        self.kart["bugun"][1].config(text=f"{len(self.otel.dolu_odalar())} / {len(self.otel.odalar)} oda "
-                                          f"({bugun.strftime('%d.%m')})")
-        self.kart["donem"][0].config(text=s.yuzde(r["doluluk"]))
-        self.kart["donem"][1].config(text=f"{r['dolu_gece']} / {r['oda_gece']} oda-gece")
-        self.kart["rez"][0].config(text=r["rezervasyon"])
-        self.kart["rez"][1].config(text=f"{r['aktif']} aktif")
-        self.kart["iptal"][0].config(text=r["iptal"])
-        self.kart["iptal"][1].config(text=f"{s.para(r['iptal_tutari'])} gelire girmedi")
+        self._kart_yaz("gelir", s.para(r["gelir"]), "iptaller hariç")
+        self._kart_yaz("bugun", s.yuzde(self.otel.doluluk_orani()),
+                       f"{len(self.otel.dolu_odalar())} / {len(self.otel.odalar)} oda ({self.otel.bugun:%d.%m})")
+        self._kart_yaz("donem", s.yuzde(r["doluluk"]), f"{r['dolu_gece']} / {r['oda_gece']} oda-gece")
+        self._kart_yaz("rez", r["rezervasyon"], f"{r['aktif']} aktif")
+        self._kart_yaz("iptal", r["iptal"], f"{s.para(r['iptal_tutari'])} gelire girmedi")
 
         self.agac.delete(*self.agac.get_children())
         for t in r["tipler"]:
