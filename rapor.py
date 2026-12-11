@@ -3,7 +3,7 @@
 Sayfalar: Özet, Oda Tipleri, Odalar, Rezervasyonlar, Günlük Doluluk, Müşteriler.
 Her sayfanın satırlarını ayrı bir fonksiyon hazırlar, sayfa_ekle Excel'e yazar.
 Hesaplar Otel.donem_raporu ile aynı kuralı izler: döneme taşan rezervasyonun sadece
-içerideki geceleri sayılır; iptaller gelire ve doluluğa girmez.
+içerideki geceleri ve o gecelerin ücreti sayılır; iptaller gelire ve doluluğa girmez.
 """
 from datetime import datetime, timedelta
 
@@ -12,7 +12,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from otel import bol, donem_coz, kesisen_gece
+from otel import bol, donem_coz, gelir_payi, kesisen_gece
 
 # Sütun biçimi -> Excel sayı biçimi
 BICIMLER = {"metin": "General", "sayi": "0", "tl": '#,##0 "TL"', "yuzde": "0.0%",
@@ -88,7 +88,7 @@ def ozet_sayfasi(kitap, otel, rapor, donemdeki, aktif, donem_basi, donem_sonu):
         ("Dönem", f"{donem_basi:%d.%m.%Y} – {son_gun:%d.%m.%Y}", "metin"),
         ("Rapor tarihi", f"{datetime.now():%d.%m.%Y %H:%M}", "metin"),
         ("Toplam rezervasyon", rapor["rezervasyon"], "sayi"),
-        ("Aktif rezervasyon", rapor["aktif"], "sayi"),
+        ("İptal edilmemiş rezervasyon", rapor["aktif"], "sayi"),
         ("İptal edilen rezervasyon", rapor["iptal"], "sayi"),
         ("Toplam gelir (iptaller hariç)", rapor["gelir"], "tl"),
         ("İptal tutarı (gelire girmedi)", rapor["iptal_tutari"], "tl"),
@@ -130,7 +130,7 @@ def oda_sayfasi(kitap, otel, aktif, donem_basi, donem_sonu):
     for oda in sorted(otel.odalar, key=lambda o: o.oda_no):
         odanin_rezleri = [r for r in aktif if r.oda_no == oda.oda_no]
         dolu_gece = sum(kesisen_gece(r.giris, r.cikis, donem_basi, donem_sonu) for r in odanin_rezleri)
-        gelir = sum(r.toplam_ucret for r in odanin_rezleri)
+        gelir = sum(gelir_payi(r, donem_basi, donem_sonu) for r in odanin_rezleri)
         satirlar.append([oda.oda_no, oda.tip, oda.kapasite, oda.gecelik_fiyat, oda.ozellikler,
                          len(odanin_rezleri), dolu_gece, dolu_gece / gun_sayisi, gelir])
     sayfa_ekle(kitap, "Odalar", sutunlar, satirlar)

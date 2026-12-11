@@ -282,6 +282,7 @@ class Sihirbaz(tk.Frame):
         self.oda_secim.set(str(oda.oda_no))
         self._satirlari_boya()
         self._ara_toplam_yaz()
+        self.genel_hata.config(text="")       # "Lütfen bir oda seçin" uyarısı kalmasın
 
     def _satirlari_boya(self):
         for oda_no, satir in self.satirlar.items():
@@ -477,16 +478,17 @@ class Sihirbaz(tk.Frame):
         dortlu_gruplar = [numara[0:4], numara[4:8], numara[8:12], numara[12:16]]
         c.create_text(22, 104, anchor="w", fill="white", font="Kart", text="  ".join(dortlu_gruplar))
         sahip = self.v["kart_sahibi"].get().strip() or "AD SOYAD"
+        # İsim için SKT'ye kadar 18 harflik yer var; uzun isim SKT'nin üstüne taşmasın diye kesilir.
         c.create_text(22, 152, text="KART SAHİBİ", fill="#c9d3e6", anchor="w", font="Kucuk")
-        c.create_text(22, 170, text=sahip.upper()[:22], fill="white", anchor="w", font="Kalin")
+        c.create_text(22, 170, text=sahip.upper()[:18], fill="white", anchor="w", font="Kalin")
         skt = self.v["skt"].get().strip() or "AA/YY"
-        c.create_text(132, 152, text="SKT", fill="#c9d3e6", anchor="w", font="Kucuk")
-        c.create_text(132, 170, text=skt, fill="white", anchor="w", font="Kalin")
-        # gerçek logo yok, sadece metin
+        c.create_text(240, 152, text="SKT", fill="#c9d3e6", anchor="w", font="Kucuk")
+        c.create_text(240, 170, text=skt[:5], fill="white", anchor="w", font="Kalin")
+        # gerçek logo yok, sadece metin (sağ üst köşede)
         if tur == "Visa":
-            c.create_text(306, 164, text="VISA", fill="white", anchor="e", font="KartMarka")
+            c.create_text(306, 38, text="VISA", fill="white", anchor="e", font="KartMarka")
         elif tur == "Mastercard":
-            c.create_text(306, 164, text="MASTERCARD", fill="white", anchor="e", font="Kalin")
+            c.create_text(306, 38, text="MASTERCARD", fill="white", anchor="e", font="Kalin")
 
     def _rozetleri_boya(self, tur):
         """Numaranın yanındaki VISA / MASTERCARD etiketlerinden algılananı renklendirir."""
@@ -620,7 +622,8 @@ class Rezervasyonlarim(tk.Frame):
         satir = tk.Frame(ust, bg=zemin, padx=14)
         satir.pack(fill="x")
         for i, (_, genislik) in enumerate(SUTUNLAR):
-            satir.columnconfigure(i, minsize=genislik)
+            # weight: pencere büyüyünce artan yer sütunlara eşit dağılır (her satırda aynı, hiza bozulmaz)
+            satir.columnconfigure(i, minsize=genislik, weight=1 if i < len(SUTUNLAR) - 1 else 0)
         tk.Frame(ust, bg=s.PASIF, height=1).pack(fill="x")      # alttaki ince çizgi
         return satir
 

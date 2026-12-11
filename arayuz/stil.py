@@ -133,8 +133,8 @@ def giris_kutusu(ust, degisken, genislik=24, **kw):
 
 def kenar_rengi(giris, hata):
     if giris.winfo_class() in ("Entry", "Text"):     # ttk kutularında bu seçenek yok
-        giris.config(highlightbackground=HATA if hata else ALAN_KENAR, highlightcolor=HATA if hata else YESIL,
-                     highlightthickness=2 if hata else 1)
+        # Kalınlık hep 1: hata anında kalınlaşırsa kutu büyür ve yanındaki kutular kayar.
+        giris.config(highlightbackground=HATA if hata else ALAN_KENAR, highlightcolor=HATA if hata else YESIL)
 
 
 class Alan:
@@ -150,6 +150,17 @@ class Alan:
         self.ipucu = ipucu
         self.alt = etiket(self.cerceve, ipucu, SOLUK, font="Kucuk")
         self.alt.pack(anchor="w", pady=(2, 0))
+        # Uzun hata mesajı alanın sütunundan geniş olmasın, alt satıra geçsin; yoksa sütun genişler, yandakiler kayar.
+        self.cerceve.bind("<Configure>", lambda e: self.alt.config(wraplength=e.width))
+        # Kullanıcı düzeltmeye başlayınca kırmızı hata silinir (add="+": diğer bağlar korunur)
+        self.giris.bind("<Key>", self._tus_basildi, add="+")
+        for olay in ("<<ComboboxSelected>>", "<<Paste>>", "<<Cut>>"):      # seçme, Ctrl+V, Ctrl+X
+            self.giris.bind(olay, lambda e: self.hata(), add="+")
+
+    def _tus_basildi(self, olay):
+        """Harf yazılınca veya silinince hata kalkar; Tab gibi tuşlar hatayı silmez."""
+        if (olay.char and olay.char.isprintable()) or olay.keysym in ("BackSpace", "Delete"):
+            self.hata()
 
     def kutu_olustur(self, degisken, genislik, tur, doldur, **kw):
         """tur verilmezse düz giriş kutusu, verilirse o bileşen (ör. ttk.Combobox) kullanılır."""

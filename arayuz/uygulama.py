@@ -12,8 +12,10 @@ class Uygulama(tk.Tk):
         super().__init__()
         self.otel = otel
         # Ödeme adımı taslakta en geniş/uzun ekran; ekran izin verdiği kadar büyük aç
-        en, boy = min(1120, self.winfo_screenwidth() - 40), min(800, self.winfo_screenheight() - 80)
-        self.geometry(f"{en}x{boy}")
+        # 130 piksel: başlık çubuğu + Windows görev çubuğu payı, pencerenin altı ekran dışında kalmasın
+        ekran_en, ekran_boy = self.winfo_screenwidth(), self.winfo_screenheight()
+        en, boy = min(1120, ekran_en - 40), min(900, ekran_boy - 130)
+        self.geometry(f"{en}x{boy}+{(ekran_en - en) // 2}+20")
         self.minsize(1000, 600)
         self.configure(bg=s.ZEMIN)
         s.stilleri_kur(self)

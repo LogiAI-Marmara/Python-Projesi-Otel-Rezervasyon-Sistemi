@@ -7,6 +7,7 @@ ekranda kırmızı gösterir. Hata bir form kutusuna aitse AlanHatasi kullanıl�
 import math
 import os
 import re
+from collections import Counter
 from datetime import date, datetime, timedelta
 
 from depo import JsonDepo
@@ -15,8 +16,9 @@ from odeme import Odeme
 
 TARIH_BICIMI = "%d.%m.%Y"   # arayüzde GG.AA.YYYY
 EPOSTA_DESENI = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")   # ad@alan.uzanti
-ADRES_ALANLARI = ("adres", "il", "ilce", "posta_kodu", "ulke")
+ADRES_ALANLARI = {"adres": "Açık adres", "il": "İl", "ilce": "İlçe", "posta_kodu": "Posta kodu", "ulke": "Ülke"}
 SILINMIS_ODA = "Silinmiş oda"
+TAMAMLANDI = "Tamamlandı"     # dosyada saklanmaz; çıkış günü geçmiş aktif kayıt ekranda böyle görünür
 
 
 # ---------------------------------------------------------------- yardımcılar
@@ -41,7 +43,8 @@ def tarih_coz(deger, baslik="Tarih", alan=""):
     try:
         return datetime.strptime(str(deger).strip(), TARIH_BICIMI).date()
     except ValueError:
-        raise AlanHatasi(f"{baslik} GG.AA.YYYY biçiminde olmalı.", alan) from None
+        # Hem "abc" gibi yanlış biçim hem de 31.02 gibi olmayan gün buraya düşer.
+        raise AlanHatasi(f"{baslik} geçerli bir tarih olmalı (GG.AA.YYYY).", alan) from None
 
 
 def donem_coz(baslangic, bitis):
@@ -60,6 +63,17 @@ def kesisen_gece(giris, cikis, donem_basi, donem_sonu):
     if son <= ilk_gece:
         return 0
     return (son - ilk_gece).days
+
+
+def kucuk_harf(metin):
+    """Türkçe küçük harf: Python'da "I".lower() "i" verir, "ı" olması gerekir."""
+    return str(metin).replace("I", "ı").replace("İ", "i").lower()
+
+
+def gelir_payi(rez, donem_basi, donem_sonu):
+    """Rezervasyon ücretinin döneme düşen kısmı: gecelik ücret x dönem içindeki gece."""
+    gece = kesisen_gece(rez.giris, rez.cikis, donem_basi, donem_sonu)
+    return rez.toplam_ucret / rez.gece_sayisi * gece
 
 
 def bol(pay, payda):
@@ -166,10 +180,10 @@ class Otel:
 
         Kutu boşsa bütün rezervasyonlar döner (boş metin her metnin içinde geçer).
         """
-        metin = str(metin).strip().lower()
+        metin = kucuk_harf(str(metin).strip())
         bulunanlar = []
         for r in self.rezervasyonlar:
-            ad_soyad = f"{r.ad} {r.soyad}".lower()
+            ad_soyad = kucuk_harf(f"{r.ad} {r.soyad}")
             if (metin in r.rez_no.lower() or metin in ad_soyad
                     or metin in r.telefon or metin == str(r.oda_no)):
                 bulunanlar.append(r)
@@ -198,6 +212,9 @@ class Otel:
 
     def uygun_odalari_bul(self, giris, cikis, kisi):
         giris, cikis, kisi = self._tarih_ve_kisi_kontrol(giris, cikis, kisi)
+        en_buyuk = max((o.kapasite for o in self.odalar), default=0)
+        if kisi > en_buyuk:
+            raise AlanHatasi(f"En büyük odamız {en_buyuk} kişilik.", "kisi")
         return [o for o in self.odalar
                 if o.kapasite >= kisi and self.oda_uygun_mu(o.oda_no, giris, cikis)]
 
@@ -300,10 +317,10 @@ class Otel:
     @staticmethod
     def _adres_kontrol(adres):
         temiz = {}
-        for alan in ADRES_ALANLARI:
+        for alan, baslik in ADRES_ALANLARI.items():
             temiz[alan] = str(adres.get(alan, "")).strip()
             if not temiz[alan]:
-                raise AlanHatasi("Açık adres, il, ilçe, posta kodu ve ülke boş bırakılamaz.", alan)
+                raise AlanHatasi(f"{baslik} boş bırakılamaz.", alan)
         posta_kodu = temiz["posta_kodu"]
         if temiz["ulke"] == "Türkiye" and (not posta_kodu.isdigit() or len(posta_kodu) != 5):
             raise AlanHatasi("Posta kodu 5 rakam olmalı.", "posta_kodu")
@@ -333,7 +350,7 @@ class Otel:
         if not rez.aktif_mi:
             return IPTAL
         if rez.cikis <= self.bugun:
-            return "Tamamlandı"
+            return TAMAMLANDI
         return AKTIF
 
     # ------------------------------------------------------------ oda yönetimi (yönetici)
@@ -403,7 +420,7 @@ class Otel:
 
         Doluluk: dolu oda-gece / (oda sayısı x gece sayısı) x 100. Döneme taşan
         rezervasyonun sadece içeride kalan geceleri sayılır.
-        Gelir: dönemle kesişen aktif rezervasyonların toplam ücreti (bölünmez).
+        Gelir: aynı şekilde sadece dönem içindeki gecelerin ücreti (gecelik ücret x gece).
         """
         donem_basi, donem_sonu = donem_coz(baslangic, bitis)
         donemdeki = self.donemdeki_rezervasyonlar(donem_basi, donem_sonu)
@@ -442,7 +459,7 @@ class Otel:
         gelir = 0
         for r in rezervasyonlar:
             dolu_gece += kesisen_gece(r.giris, r.cikis, donem_basi, donem_sonu)
-            gelir += r.toplam_ucret
+            gelir += gelir_payi(r, donem_basi, donem_sonu)
         oda_gece = oda_sayisi * (donem_sonu - donem_basi).days
         return {
             "dolu_gece": dolu_gece,
@@ -468,12 +485,16 @@ class Otel:
         return len(telefonlar)
 
     def istatistik(self):
-        """Yönetici panelindeki özet: tüm zamanların sayıları (iptaller gelire girmez)."""
-        aktif_sayisi = len(self.aktif_rezervasyonlar())
+        """Yönetici panelindeki özet: tüm zamanların sayıları (iptaller gelire girmez).
+
+        Durumlar ekrandaki gibi sayılır: Aktif, Tamamlandı (çıkış günü geçmiş), İptal.
+        """
+        durumlar = Counter(self.durum_metni(r) for r in self.rezervasyonlar)
         return {
             "toplam_rezervasyon": len(self.rezervasyonlar),
-            "aktif_rezervasyon": aktif_sayisi,
-            "iptal_rezervasyon": len(self.rezervasyonlar) - aktif_sayisi,
+            "aktif_rezervasyon": durumlar[AKTIF],
+            "tamamlanan_rezervasyon": durumlar[TAMAMLANDI],
+            "iptal_rezervasyon": durumlar[IPTAL],
             "toplam_gelir": self.toplam_gelir(),
             "toplam_musteri": self.toplam_musteri(),
         }
@@ -481,6 +502,8 @@ class Otel:
     # ------------------------------------------------------------ yönetici girişi
 
     def admin_dogrula(self, kullanici_adi, sifre):
+        if not kullanici_adi.strip() or not sifre:
+            raise ValueError("Kullanıcı adı ve şifre girin.")
         if (kullanici_adi.strip() != self.admin.get("kullanici_adi")
                 or sifre != self.admin.get("sifre")):
             raise ValueError("Kullanıcı adı veya şifre hatalı.")

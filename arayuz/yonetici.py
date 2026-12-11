@@ -11,7 +11,7 @@ from datetime import datetime
 from tkinter import filedialog, messagebox, ttk
 
 from modeller import ODA_TIPLERI
-from otel import tarih_coz
+from otel import kucuk_harf, tarih_coz
 
 from . import stil as s
 
@@ -80,7 +80,7 @@ class YoneticiPaneli(tk.Frame):
         # Bir sekmedeki değişiklik (oda silme, iptal) diğerine geçince görünsün
         self.defter.bind("<<NotebookTabChanged>>", lambda e: self._sekme_degisti())
         self.mesaj(f"Giriş yapıldı. {len(self.otel.odalar)} oda, "
-                   f"{len(self.otel.aktif_rezervasyonlar())} aktif rezervasyon yüklendi.")
+                   f"{self.otel.istatistik()['aktif_rezervasyon']} aktif rezervasyon yüklendi.")
 
     def _sekme_degisti(self):
         sekme = self.sekmeler[self.defter.index("current")]
@@ -140,6 +140,7 @@ class OdalarSekmesi(ttk.Frame):
             yukseklik=10)
         cerceve.pack(fill="both", expand=True)
         self.agac.bind("<<TreeviewSelect>>", lambda e: self.secildi())
+        self.agac.bind("<Button-1>", lambda e: self.panel.mesaj(""))     # yeni satıra tıklayınca eski uyarı silinir
 
         self.form = ttk.LabelFrame(self, text="Oda Bilgileri", padding=(12, 4, 12, 10))
         self.form.pack(fill="x", pady=(14, 0))
@@ -164,11 +165,11 @@ class OdalarSekmesi(ttk.Frame):
         self.yenile()
 
     def yenile(self):
-        tip, ara = self.tip_filtre.get(), self.ara.get().strip().lower()
+        tip, ara = self.tip_filtre.get(), kucuk_harf(self.ara.get().strip())
         aktif = Counter(r.oda_no for r in self.otel.aktif_rezervasyonlar())
         odalar = [o for o in self.otel.odalar
                   if (tip == "Hepsi" or o.tip == tip)
-                  and (ara in str(o.oda_no) or ara in o.tip.lower() or ara in o.ozellikler.lower())]
+                  and (ara in str(o.oda_no) or ara in kucuk_harf(o.tip) or ara in kucuk_harf(o.ozellikler))]
         secili = self.agac.selection()
         self.agac.delete(*self.agac.get_children())
         for o in odalar:
@@ -199,13 +200,26 @@ class OdalarSekmesi(ttk.Frame):
             self.agac.selection_set(self.v["no"].get().strip())
 
     def guncelle(self):
-        self.panel.calistir(lambda: self.otel.oda_guncelle(*self._alanlar()),
-                            f"{self.v['no'].get().strip()} numaralı oda güncellendi.")
+        # Oda numarası kutusu değiştirilirse başka odanın üzerine yazılmasın: sadece seçili oda güncellenir.
+        secili = self.agac.selection()
+        no = self.v["no"].get().strip()
+        if not secili:
+            self.panel.mesaj("Güncellemek için listeden bir oda seçin.", hata=True)
+            return
+        if no != secili[0]:
+            self.panel.mesaj(f"Oda numarası değiştirilemez. Seçili oda: {secili[0]}.", hata=True)
+            return
+        self.panel.calistir(lambda: self.otel.oda_guncelle(*self._alanlar()), f"{no} numaralı oda güncellendi.")
 
     def sil(self):
         no = self.v["no"].get().strip()
         if not no:
             self.panel.mesaj("Silmek için listeden bir oda seçin.", hata=True)
+            return
+        try:
+            self.otel.oda_bul(no)       # olmayan oda için "silinsin mi?" diye sormadan hata ver
+        except ValueError as e:
+            self.panel.mesaj(str(e), hata=True)
             return
         if any(str(r.oda_no) == no for r in self.otel.aktif_rezervasyonlar()):
             self.panel.mesaj(f"{no} numaralı odanın aktif rezervasyonu var, silinemez.", hata=True)
@@ -233,8 +247,10 @@ class RezervasyonlarSekmesi(ttk.Frame):
         filtre = ttk.Frame(self)
         filtre.pack(fill="x", pady=(0, 10))
         ttk.Label(filtre, text="Durum").pack(side="left")
-        self.durum = ttk.Combobox(filtre, values=["Hepsi", "Aktif", "İptal"], state="readonly", width=12)
-        self.durum.set("Hepsi")
+        # Değer bir değişkende tutulur; sekme ilk açıldığında kutu boş çizilmesin.
+        self.durum_secimi = tk.StringVar(value="Hepsi")
+        self.durum = ttk.Combobox(filtre, textvariable=self.durum_secimi, state="readonly", width=12,
+                                  values=["Hepsi", "Aktif", "Tamamlandı", "İptal"])
         self.durum.pack(side="left", padx=(6, 12))
         self.durum.bind("<<ComboboxSelected>>", lambda e: self._filtrele())
         ttk.Label(filtre, text="Ara").pack(side="left")
@@ -251,7 +267,8 @@ class RezervasyonlarSekmesi(ttk.Frame):
         ozet.pack(side="bottom", fill="x", pady=(14, 0))
         self.ozet = {}
         for ad, baslik in [("oda", "Oda:"), ("dolu", "Bugün dolu:"), ("bos", "Boş:"), ("doluluk", "Doluluk:"),
-                           ("rez", "Rezervasyon:"), ("aktif", "Aktif:"), ("iptal", "İptal:"),
+                           ("rez", "Rezervasyon:"), ("aktif", "Aktif:"), ("tamam", "Tamamlandı:"),
+                           ("iptal", "İptal:"),
                            ("musteri", "Müşteri:"), ("gelir", "Gelir (iptaller hariç):")]:
             ttk.Label(ozet, text=baslik).pack(side="left")
             self.ozet[ad] = ttk.Label(ozet, style="Kalin.TLabel")
@@ -273,14 +290,14 @@ class RezervasyonlarSekmesi(ttk.Frame):
     def yenile(self):
         durum = self.durum.get()
         rezler = [r for r in self.otel.rezervasyon_ara(self.ara.get())
-                  if durum == "Hepsi" or r.durum == durum]
+                  if durum == "Hepsi" or self.otel.durum_metni(r) == durum]
         rezler.sort(key=lambda r: r.giris, reverse=True)
         secili = self.agac.selection()
         self.agac.delete(*self.agac.get_children())
         for r in rezler:
             self.agac.insert("", "end", iid=r.rez_no, tags=() if r.aktif_mi else ("iptal",), values=(
                 r.rez_no, f"{r.ad} {r.soyad}", r.oda_no, s.tarih(r.giris), s.tarih(r.cikis),
-                r.gece_sayisi, r.kisi_sayisi, s.para(r.toplam_ucret), r.durum))
+                r.gece_sayisi, r.kisi_sayisi, s.para(r.toplam_ucret), self.otel.durum_metni(r)))
         if secili and self.agac.exists(secili[0]):
             self.agac.selection_set(secili[0])
             self.agac.see(secili[0])
@@ -297,6 +314,7 @@ class RezervasyonlarSekmesi(ttk.Frame):
         self.ozet["doluluk"].config(text=s.yuzde(self.otel.doluluk_orani()))
         self.ozet["rez"].config(text=sayilar["toplam_rezervasyon"])
         self.ozet["aktif"].config(text=sayilar["aktif_rezervasyon"])
+        self.ozet["tamam"].config(text=sayilar["tamamlanan_rezervasyon"])
         self.ozet["iptal"].config(text=sayilar["iptal_rezervasyon"])
         self.ozet["musteri"].config(text=sayilar["toplam_musteri"])
         self.ozet["gelir"].config(text=s.para(sayilar["toplam_gelir"]))
@@ -338,15 +356,23 @@ class RezervasyonlarSekmesi(ttk.Frame):
             f"Tutar: {s.para(r.toplam_ucret)}",
             f"Ödeme: {odeme}",
             f"Not: {r.notu or '-'}",
-            f"Durum: {r.durum}"]), parent=self)
+            f"Durum: {self.otel.durum_metni(r)}"]), parent=self)
+
+    def _secili_aktif(self):
+        """Seçili rezervasyon; iptal edilmişse pencere/soru açmadan uyarı verir ve None döner."""
+        r = self._secili()
+        if r is not None and not r.aktif_mi:
+            self.panel.mesaj(f"{r.rez_no} zaten iptal edilmiş.", hata=True)
+            return None
+        return r
 
     def guncelle(self):
-        r = self._secili()
+        r = self._secili_aktif()
         if r is not None:
             GuncellePenceresi(self, r)
 
     def iptal(self):
-        r = self._secili()
+        r = self._secili_aktif()
         if r is None:
             return
         if not messagebox.askyesno("İptal onayı", f"{r.rez_no} ({r.ad} {r.soyad}, oda {r.oda_no}) "
@@ -410,14 +436,14 @@ class GuncellePenceresi(tk.Toplevel):
 class MusterilerSekmesi(ttk.Frame):
     def __init__(self, defter, panel):
         super().__init__(defter, padding=12)
-        self.otel = panel.otel
+        self.panel, self.otel = panel, panel.otel
         self.durum_metni = ""
 
         filtre = ttk.Frame(self)
         filtre.pack(fill="x", pady=(0, 10))
         ttk.Label(filtre, text="Ara (ad, telefon, rez. no, oda no)").pack(side="left")
         self.ara = tk.StringVar()
-        self.ara.trace_add("write", lambda *_: self.yenile())       # her harfte tablo yenilenir
+        self.ara.trace_add("write", lambda *_: self._ara_degisti())     # her harfte tablo yenilenir
         ttk.Entry(filtre, textvariable=self.ara, width=24).pack(side="left", padx=6)
 
         cerceve, self.agac = s.tablo(self, [
@@ -425,6 +451,10 @@ class MusterilerSekmesi(ttk.Frame):
             ("rez", "Rez. No", 90), ("oda", "Oda", 70), ("giris", "Giriş", 110), ("cikis", "Çıkış", 110)])
         cerceve.pack(fill="both", expand=True)
         self.yenile()
+
+    def _ara_degisti(self):
+        self.yenile()
+        self.panel.mesaj(self.durum_metni)     # alttaki kayıt sayısı da aramaya göre değişsin
 
     def yenile(self):
         musteriler = self.otel.musteriler(self.ara.get())
@@ -575,7 +605,7 @@ class RaporlarSekmesi(ttk.Frame):
         self._kart_yaz("bugun", s.yuzde(self.otel.doluluk_orani()),
                        f"{len(self.otel.dolu_odalar())} / {len(self.otel.odalar)} oda ({self.otel.bugun:%d.%m})")
         self._kart_yaz("donem", s.yuzde(r["doluluk"]), f"{r['dolu_gece']} / {r['oda_gece']} oda-gece")
-        self._kart_yaz("rez", r["rezervasyon"], f"{r['aktif']} aktif")
+        self._kart_yaz("rez", r["rezervasyon"], f"{r['aktif']} iptal edilmemiş")
         self._kart_yaz("iptal", r["iptal"], f"{s.para(r['iptal_tutari'])} gelire girmedi")
 
         self.agac.delete(*self.agac.get_children())

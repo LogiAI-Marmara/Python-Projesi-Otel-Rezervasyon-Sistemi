@@ -135,7 +135,7 @@ class OtelTesti(unittest.TestCase):
     def test_musteri_listesi_ve_arama(self):
         r = self.rez(d(10), d(15))
         self.assertEqual(self.otel.musteriler()[0]["telefon"], "05321234567")
-        for aranan in ["r0001", "ayşe yılmaz", "0532123", "201"]:
+        for aranan in ["r0001", "ayşe yılmaz", "YILMAZ", "AYŞE", "0532123", "201"]:     # büyük I -> ı
             self.assertEqual(self.otel.musteriler(aranan)[0]["rez_no"], r.rez_no)
         self.assertEqual(self.otel.musteriler("mehmet"), [])
         self.rez(d(20), d(21))                         # aynı telefon: tek müşteri
@@ -165,6 +165,8 @@ class OtelTesti(unittest.TestCase):
             ((d(10), d(12), "iki"), "Kişi sayısı"),
             ((d(10), d(12), -1), "Kişi sayısı"),
             ((date(2026, 10, 1), d(12), 1), "Geçmiş"),
+            (("31.02.2026", "15.11.2026", 2), "geçerli bir tarih"),     # biçim doğru, gün yok
+            ((d(10), d(12), 99), "En büyük odamız 2 kişilik"),
         ]:
             with self.assertRaisesRegex(ValueError, mesaj):
                 self.otel.uygun_odalari_bul(*args)
@@ -226,6 +228,8 @@ class OtelTesti(unittest.TestCase):
         self.assertEqual(self.otel.durum_metni(r), "Aktif")
         self.otel._bugun = d(13)
         self.assertEqual(self.otel.durum_metni(r), "Tamamlandı")
+        sayilar = self.otel.istatistik()
+        self.assertEqual((sayilar["aktif_rezervasyon"], sayilar["tamamlanan_rezervasyon"]), (0, 1))
         self.otel.rezervasyon_iptal(r.rez_no)                  # yönetici iptal edebilir
         self.assertEqual(self.otel.durum_metni(r), "İptal")
 
@@ -237,7 +241,7 @@ class OtelTesti(unittest.TestCase):
         rapor = self.otel.donem_raporu("01.11.2026", "28.11.2026")
         self.assertEqual((rapor["rezervasyon"], rapor["aktif"], rapor["iptal"]), (3, 2, 1))
         self.assertEqual(rapor["iptal_tutari"], 3600)
-        self.assertEqual(rapor["gelir"], 5400 + 2400)
+        self.assertEqual(rapor["gelir"], 5400 + 1200)          # 101'in sadece dönemdeki 1 gecesi
         self.assertEqual((rapor["dolu_gece"], rapor["oda_gece"]), (4, 2 * 28))
         self.assertAlmostEqual(rapor["doluluk"], 4 / 56 * 100)
         cift = next(t for t in rapor["tipler"] if t["tip"] == "Çift Kişilik")
@@ -295,6 +299,8 @@ class OtelTesti(unittest.TestCase):
         self.assertTrue(self.otel.admin_dogrula("admin", "admin123"))
         with self.assertRaisesRegex(ValueError, "hatalı"):
             self.otel.admin_dogrula("admin", "yanlis")
+        with self.assertRaisesRegex(ValueError, "girin"):
+            self.otel.admin_dogrula(" ", "")
 
     def test_bozuk_dosya(self):
         yol = os.path.join(self.klasor, "rezervasyonlar.json")
