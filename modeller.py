@@ -39,8 +39,8 @@ class Oda:
         }
 
     @classmethod
-    def from_dict(cls, d):
-        return cls(d["oda_no"], d["tip"], d["kapasite"], d["gecelik_fiyat"], d.get("ozellikler", ""))
+    def from_dict(cls, veri):
+        return cls(veri["oda_no"], veri["tip"], veri["kapasite"], veri["gecelik_fiyat"], veri.get("ozellikler", ""))
 
     def __repr__(self):
         return f"Oda({self.oda_no}, {self.tip}, {self.kapasite} kişi, {self.gecelik_fiyat} TL)"
@@ -91,12 +91,12 @@ class Rezervasyon:
         }
 
     @classmethod
-    def from_dict(cls, d):
-        return cls(d["rez_no"], d["ad"], d["soyad"], d["telefon"], d["oda_no"],
-                   date.fromisoformat(d["giris"]), date.fromisoformat(d["cikis"]),
-                   d["kisi_sayisi"], d["toplam_ucret"], d.get("durum", AKTIF),
+    def from_dict(cls, veri):
+        return cls(veri["rez_no"], veri["ad"], veri["soyad"], veri["telefon"], veri["oda_no"],
+                   date.fromisoformat(veri["giris"]), date.fromisoformat(veri["cikis"]),
+                   veri["kisi_sayisi"], veri["toplam_ucret"], veri.get("durum", AKTIF),
                    # .get: bu alanlar olmayan eski JSON kayıtları da okunabilsin
-                   d.get("eposta", ""), d.get("adres"), d.get("odeme"), d.get("not", ""))
+                   veri.get("eposta", ""), veri.get("adres"), veri.get("odeme"), veri.get("not", ""))
 
     def __repr__(self):
         return (f"Rezervasyon({self.rez_no}, oda {self.oda_no}, "

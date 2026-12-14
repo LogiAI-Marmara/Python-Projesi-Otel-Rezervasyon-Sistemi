@@ -24,19 +24,19 @@ def luhn_gecerli(numara):
     """Luhn: sağdan her ikinci hane 2 ile çarpılır (9'dan büyükse 9 çıkarılır), toplam 10'a bölünmeli."""
     toplam = 0
     for i, hane in enumerate(reversed(numara)):
-        n = int(hane)
+        rakam = int(hane)
         if i % 2 == 1:
-            n *= 2
-            if n > 9:
-                n -= 9
-        toplam += n
+            rakam *= 2
+            if rakam > 9:
+                rakam -= 9
+        toplam += rakam
     return toplam % 10 == 0
 
 
 def son_kullanma_gecerli(skt, bugun):
     """'AA/YY' biçimi; kart o ayın sonuna kadar geçerlidir."""
     parca = skt.strip().split("/")
-    if len(parca) != 2 or not all(p.isdigit() and len(p) == 2 for p in parca):
+    if len(parca) != 2 or not all(kisim.isdigit() and len(kisim) == 2 for kisim in parca):
         return False
     ay, yil = int(parca[0]), 2000 + int(parca[1])
     return 1 <= ay <= 12 and (yil, ay) >= (bugun.year, bugun.month)

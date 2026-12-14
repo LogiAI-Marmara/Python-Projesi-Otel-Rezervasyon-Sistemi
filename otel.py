@@ -153,26 +153,26 @@ class Otel:
     def uyarilar(self):
         """Yükleme sırasında oluşan uyarılar (eksik/bozuk dosya)."""
         depolar = [self.oda_deposu, self.rez_deposu, self.admin_deposu]
-        return [d.uyari for d in depolar if d.uyari]
+        return [depo.uyari for depo in depolar if depo.uyari]
 
     def kaydet(self):
-        self.oda_deposu.kaydet([o.to_dict() for o in self.odalar])
-        self.rez_deposu.kaydet([r.to_dict() for r in self.rezervasyonlar])
+        self.oda_deposu.kaydet([oda.to_dict() for oda in self.odalar])
+        self.rez_deposu.kaydet([rez.to_dict() for rez in self.rezervasyonlar])
 
     # ------------------------------------------------------------ arama
 
     def oda_bul(self, oda_no):
         oda_no = pozitif_tam_sayi(oda_no, "Oda numarası")
-        for o in self.odalar:
-            if o.oda_no == oda_no:
-                return o
+        for oda in self.odalar:
+            if oda.oda_no == oda_no:
+                return oda
         raise ValueError(f"{oda_no} numaralı oda bulunamadı.")
 
     def rezervasyon_bul(self, rez_no):
         rez_no = str(rez_no).strip().upper()
-        for r in self.rezervasyonlar:
-            if r.rez_no == rez_no:
-                return r
+        for rez in self.rezervasyonlar:
+            if rez.rez_no == rez_no:
+                return rez
         raise ValueError(f"{rez_no} numaralı rezervasyon bulunamadı.")
 
     def rezervasyon_ara(self, metin):
@@ -182,17 +182,17 @@ class Otel:
         """
         metin = kucuk_harf(str(metin).strip())
         bulunanlar = []
-        for r in self.rezervasyonlar:
-            ad_soyad = kucuk_harf(f"{r.ad} {r.soyad}")
-            if (metin in r.rez_no.lower() or metin in ad_soyad
-                    or metin in r.telefon or metin == str(r.oda_no)):
-                bulunanlar.append(r)
+        for rez in self.rezervasyonlar:
+            ad_soyad = kucuk_harf(f"{rez.ad} {rez.soyad}")
+            if (metin in rez.rez_no.lower() or metin in ad_soyad
+                    or metin in rez.telefon or metin == str(rez.oda_no)):
+                bulunanlar.append(rez)
         return bulunanlar
 
     def oda_tipi_bul(self, oda_no):
-        for o in self.odalar:
-            if o.oda_no == oda_no:
-                return o.tip
+        for oda in self.odalar:
+            if oda.oda_no == oda_no:
+                return oda.tip
         return SILINMIS_ODA
 
     # ------------------------------------------------------------ uygunluk
@@ -203,20 +203,20 @@ class Otel:
         İptal edilenler atlanır, böylece iptal edilen oda kendiliğinden boşa çıkar.
         haric_rez_no: güncellenen rezervasyonun kendisiyle çakışmasını engeller.
         """
-        for r in self.rezervasyonlar:
-            if (r.oda_no == oda_no and r.aktif_mi
-                    and r.rez_no != haric_rez_no
-                    and tarihler_cakisiyor_mu(giris, cikis, r.giris, r.cikis)):
+        for rez in self.rezervasyonlar:
+            if (rez.oda_no == oda_no and rez.aktif_mi
+                    and rez.rez_no != haric_rez_no
+                    and tarihler_cakisiyor_mu(giris, cikis, rez.giris, rez.cikis)):
                 return False
         return True
 
     def uygun_odalari_bul(self, giris, cikis, kisi):
         giris, cikis, kisi = self._tarih_ve_kisi_kontrol(giris, cikis, kisi)
-        en_buyuk = max((o.kapasite for o in self.odalar), default=0)
+        en_buyuk = max((oda.kapasite for oda in self.odalar), default=0)
         if kisi > en_buyuk:
             raise AlanHatasi(f"En büyük odamız {en_buyuk} kişilik.", "kisi")
-        return [o for o in self.odalar
-                if o.kapasite >= kisi and self.oda_uygun_mu(o.oda_no, giris, cikis)]
+        return [oda for oda in self.odalar
+                if oda.kapasite >= kisi and self.oda_uygun_mu(oda.oda_no, giris, cikis)]
 
     def _tarih_ve_kisi_kontrol(self, giris, cikis, kisi, gecmis_serbest=False):
         giris = tarih_coz(giris, "Giriş tarihi", "giris")
@@ -231,7 +231,7 @@ class Otel:
 
     def yeni_rez_no(self):
         # En büyük numaranın bir fazlası; kayıtlar silinmediği için numara tekrar kullanılmaz.
-        en_buyuk = max((int(r.rez_no[1:]) for r in self.rezervasyonlar), default=0)
+        en_buyuk = max((int(rez.rez_no[1:]) for rez in self.rezervasyonlar), default=0)
         return f"R{en_buyuk + 1:04d}"
 
     def rezervasyon_olustur(self, ad, soyad, telefon, eposta, adres, oda_no, giris, cikis,
@@ -340,10 +340,10 @@ class Otel:
             raise ValueError("Telefon veya rezervasyon numarası girin.")
         if anahtar.upper().startswith("R"):
             return [self.rezervasyon_bul(anahtar)]
-        sonuc = [r for r in self.rezervasyonlar if r.telefon == anahtar]
+        sonuc = [rez for rez in self.rezervasyonlar if rez.telefon == anahtar]
         if not sonuc:
             raise ValueError("Bu telefonla kayıtlı rezervasyon bulunamadı.")
-        return sorted(sonuc, key=lambda r: r.giris, reverse=True)
+        return sorted(sonuc, key=lambda rez: rez.giris, reverse=True)
 
     def durum_metni(self, rez):
         """Ekranda gösterilecek durum: İptal / Tamamlandı (çıkış günü geçti) / Aktif."""
@@ -362,12 +362,12 @@ class Otel:
 
     def oda_ekle(self, oda_no, tip, kapasite, fiyat, ozellikler=""):
         oda_no = pozitif_tam_sayi(oda_no, "Oda numarası")
-        if any(o.oda_no == oda_no for o in self.odalar):
+        if any(oda.oda_no == oda_no for oda in self.odalar):
             raise ValueError(f"{oda_no} numaralı oda zaten var.")
         tip, kapasite, fiyat = self._oda_alanlari(tip, kapasite, fiyat)
         oda = Oda(oda_no, tip, kapasite, fiyat, str(ozellikler).strip())
         self.odalar.append(oda)
-        self.odalar.sort(key=lambda o: o.oda_no)
+        self.odalar.sort(key=lambda oda: oda.oda_no)
         self.kaydet()
         return oda
 
@@ -376,9 +376,9 @@ class Otel:
         oda = self.oda_bul(oda_no)
         tip, kapasite, fiyat = self._oda_alanlari(tip, kapasite, fiyat)
         en_kalabalik = 0
-        for r in self.aktif_rezervasyonlar():
-            if r.oda_no == oda.oda_no and r.kisi_sayisi > en_kalabalik:
-                en_kalabalik = r.kisi_sayisi
+        for rez in self.aktif_rezervasyonlar():
+            if rez.oda_no == oda.oda_no and rez.kisi_sayisi > en_kalabalik:
+                en_kalabalik = rez.kisi_sayisi
         if kapasite < en_kalabalik:
             raise ValueError(f"Bu odada {en_kalabalik} kişilik aktif rezervasyon var, "
                              f"kapasite bundan az olamaz.")
@@ -391,7 +391,7 @@ class Otel:
 
     def oda_sil(self, oda_no):
         oda = self.oda_bul(oda_no)
-        if any(r.oda_no == oda.oda_no for r in self.aktif_rezervasyonlar()):
+        if any(rez.oda_no == oda.oda_no for rez in self.aktif_rezervasyonlar()):
             raise ValueError("Bu odada aktif rezervasyon var, silinemez.")
         self.odalar.remove(oda)
         self.kaydet()
@@ -399,21 +399,21 @@ class Otel:
     # ------------------------------------------------------------ istatistik
 
     def aktif_rezervasyonlar(self):
-        return [r for r in self.rezervasyonlar if r.aktif_mi]
+        return [rez for rez in self.rezervasyonlar if rez.aktif_mi]
 
     def dolu_odalar(self, tarih=None):
         """{oda_no: rezervasyon} — o gece kalınan odalar (giris <= tarih < cikis)."""
         tarih = tarih_coz(tarih) if tarih else self.bugun
-        return {r.oda_no: r for r in self.aktif_rezervasyonlar()
-                if r.giris <= tarih < r.cikis}
+        return {rez.oda_no: rez for rez in self.aktif_rezervasyonlar()
+                if rez.giris <= tarih < rez.cikis}
 
     def doluluk_orani(self, tarih=None):
         return bol(len(self.dolu_odalar(tarih)), len(self.odalar)) * 100
 
     def donemdeki_rezervasyonlar(self, donem_basi, donem_sonu):
         """Dönemle en az bir gecesi kesişen rezervasyonlar (iptaller dahil)."""
-        return [r for r in self.rezervasyonlar
-                if kesisen_gece(r.giris, r.cikis, donem_basi, donem_sonu) > 0]
+        return [rez for rez in self.rezervasyonlar
+                if kesisen_gece(rez.giris, rez.cikis, donem_basi, donem_sonu) > 0]
 
     def donem_raporu(self, baslangic, bitis):
         """Raporlar sekmesi: dönemin özeti ve oda tipine göre tablo.
@@ -424,28 +424,28 @@ class Otel:
         """
         donem_basi, donem_sonu = donem_coz(baslangic, bitis)
         donemdeki = self.donemdeki_rezervasyonlar(donem_basi, donem_sonu)
-        aktif = [r for r in donemdeki if r.aktif_mi]
-        iptal = [r for r in donemdeki if not r.aktif_mi]
+        aktif = [rez for rez in donemdeki if rez.aktif_mi]
+        iptal = [rez for rez in donemdeki if not rez.aktif_mi]
 
         rapor = self._doluluk_ve_gelir(aktif, len(self.odalar), donem_basi, donem_sonu)
         rapor["rezervasyon"] = len(donemdeki)
         rapor["aktif"] = len(aktif)
         rapor["iptal"] = len(iptal)
-        rapor["iptal_tutari"] = sum(r.toplam_ucret for r in iptal)
+        rapor["iptal_tutari"] = sum(rez.toplam_ucret for rez in iptal)
         rapor["tipler"] = self._tip_tablosu(aktif, donem_basi, donem_sonu)
         return rapor
 
     def _tip_tablosu(self, aktif, donem_basi, donem_sonu):
         """Her oda tipi için bir satır. Odası sonradan silinen kayıtlar "Silinmiş oda" satırına girer."""
         tipler = list(ODA_TIPLERI)
-        for r in aktif:
-            if self.oda_tipi_bul(r.oda_no) not in tipler:
-                tipler.append(self.oda_tipi_bul(r.oda_no))
+        for rez in aktif:
+            if self.oda_tipi_bul(rez.oda_no) not in tipler:
+                tipler.append(self.oda_tipi_bul(rez.oda_no))
 
         tablo = []
         for tip in tipler:
-            tipin_odalari = [o for o in self.odalar if o.tip == tip]
-            tipin_rezleri = [r for r in aktif if self.oda_tipi_bul(r.oda_no) == tip]
+            tipin_odalari = [oda for oda in self.odalar if oda.tip == tip]
+            tipin_rezleri = [rez for rez in aktif if self.oda_tipi_bul(rez.oda_no) == tip]
             satir = self._doluluk_ve_gelir(tipin_rezleri, len(tipin_odalari), donem_basi, donem_sonu)
             satir["tip"] = tip
             satir["oda_sayisi"] = len(tipin_odalari)
@@ -457,9 +457,9 @@ class Otel:
     def _doluluk_ve_gelir(rezervasyonlar, oda_sayisi, donem_basi, donem_sonu):
         dolu_gece = 0
         gelir = 0
-        for r in rezervasyonlar:
-            dolu_gece += kesisen_gece(r.giris, r.cikis, donem_basi, donem_sonu)
-            gelir += gelir_payi(r, donem_basi, donem_sonu)
+        for rez in rezervasyonlar:
+            dolu_gece += kesisen_gece(rez.giris, rez.cikis, donem_basi, donem_sonu)
+            gelir += gelir_payi(rez, donem_basi, donem_sonu)
         oda_gece = oda_sayisi * (donem_sonu - donem_basi).days
         return {
             "dolu_gece": dolu_gece,
@@ -469,19 +469,19 @@ class Otel:
         }
 
     def toplam_gelir(self):
-        return sum(r.toplam_ucret for r in self.aktif_rezervasyonlar())
+        return sum(rez.toplam_ucret for rez in self.aktif_rezervasyonlar())
 
     def musteriler(self, aranan=""):
         """Yönetici müşteri listesi. Ayrı müşteri dosyası yok: müşteriler rezervasyonlardan türetilir."""
         liste = []
-        for r in self.rezervasyon_ara(aranan):
-            liste.append({"ad": r.ad, "soyad": r.soyad, "telefon": r.telefon, "eposta": r.eposta,
-                          "rez_no": r.rez_no, "oda_no": r.oda_no, "giris": r.giris, "cikis": r.cikis})
+        for rez in self.rezervasyon_ara(aranan):
+            liste.append({"ad": rez.ad, "soyad": rez.soyad, "telefon": rez.telefon, "eposta": rez.eposta,
+                          "rez_no": rez.rez_no, "oda_no": rez.oda_no, "giris": rez.giris, "cikis": rez.cikis})
         return liste
 
     def toplam_musteri(self):
         """Aynı telefon = aynı müşteri. Küme (set) tekrar edenleri bir kez tutar."""
-        telefonlar = {r.telefon for r in self.rezervasyonlar}
+        telefonlar = {rez.telefon for rez in self.rezervasyonlar}
         return len(telefonlar)
 
     def istatistik(self):
@@ -489,7 +489,7 @@ class Otel:
 
         Durumlar ekrandaki gibi sayılır: Aktif, Tamamlandı (çıkış günü geçmiş), İptal.
         """
-        durumlar = Counter(self.durum_metni(r) for r in self.rezervasyonlar)
+        durumlar = Counter(self.durum_metni(rez) for rez in self.rezervasyonlar)
         return {
             "toplam_rezervasyon": len(self.rezervasyonlar),
             "aktif_rezervasyon": durumlar[AKTIF],

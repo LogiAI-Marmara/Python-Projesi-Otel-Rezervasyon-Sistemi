@@ -151,11 +151,11 @@ class Alan:
         self.alt = etiket(self.cerceve, ipucu, SOLUK, font="Kucuk")
         self.alt.pack(anchor="w", pady=(2, 0))
         # Uzun hata mesajı alanın sütunundan geniş olmasın, alt satıra geçsin; yoksa sütun genişler, yandakiler kayar.
-        self.cerceve.bind("<Configure>", lambda e: self.alt.config(wraplength=e.width))
+        self.cerceve.bind("<Configure>", lambda olay: self.alt.config(wraplength=olay.width))
         # Kullanıcı düzeltmeye başlayınca kırmızı hata silinir (add="+": diğer bağlar korunur)
         self.giris.bind("<Key>", self._tus_basildi, add="+")
-        for olay in ("<<ComboboxSelected>>", "<<Paste>>", "<<Cut>>"):      # seçme, Ctrl+V, Ctrl+X
-            self.giris.bind(olay, lambda e: self.hata(), add="+")
+        for olay_adi in ("<<ComboboxSelected>>", "<<Paste>>", "<<Cut>>"):      # seçme, Ctrl+V, Ctrl+X
+            self.giris.bind(olay_adi, lambda olay: self.hata(), add="+")
 
     def _tus_basildi(self, olay):
         """Harf yazılınca veya silinince hata kalkar; Tab gibi tuşlar hatayı silmez."""
@@ -210,7 +210,7 @@ class KaydirmaliAlan(tk.Frame):
         self.pencere = self.tuval.create_window(0, 0, window=self.ic, anchor="nw")
         self.tuval.configure(yscrollcommand=self.cubuk.set)
         self.tuval.pack(side="left", fill="both", expand=True)
-        self.ic.bind("<Configure>", lambda e: self._ayarla())
+        self.ic.bind("<Configure>", lambda olay: self._ayarla())
         self.tuval.bind("<Configure>", self._boyut_degisti)
         for olay in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             self.tuval.bind_all(olay, self._tekerlek, add="+")
@@ -243,7 +243,7 @@ class KaydirmaliAlan(tk.Frame):
 def tablo(ust, sutunlar, yukseklik=10):
     """sutunlar: [(kimlik, başlık, genişlik)] -> (çerçeve, Treeview). Dikey kaydırma çubuklu."""
     cerceve = ttk.Frame(ust)
-    agac = ttk.Treeview(cerceve, columns=[s[0] for s in sutunlar], show="headings",
+    agac = ttk.Treeview(cerceve, columns=[sutun[0] for sutun in sutunlar], show="headings",
                         height=yukseklik, selectmode="browse")
     for kimlik, baslik, genislik in sutunlar:
         agac.heading(kimlik, text=baslik, anchor="w")
@@ -264,30 +264,30 @@ def ortala(pencere, ust):
 
 def onay_sor(ust, baslik, kalin, metin, alt_metin, evet="Evet", hayir="Hayır"):
     """Taslaktaki onay penceresi: beyaz kutu, Hayır + kırmızı Evet. True/False döner."""
-    p = tk.Toplevel(ust)
-    p.title(baslik)
-    p.configure(bg="white")
-    p.resizable(False, False)
-    p.transient(ust.winfo_toplevel())
+    pencere = tk.Toplevel(ust)
+    pencere.title(baslik)
+    pencere.configure(bg="white")
+    pencere.resizable(False, False)
+    pencere.transient(ust.winfo_toplevel())
     sonuc = {"evet": False}
-    ic = tk.Frame(p, bg="white", padx=20, pady=18)
+    ic = tk.Frame(pencere, bg="white", padx=20, pady=18)
     ic.pack()
     satir = tk.Frame(ic, bg="white")
     satir.pack(anchor="w")
     etiket(satir, kalin, font="Kalin").pack(side="left")
     etiket(satir, metin).pack(side="left")
     etiket(ic, alt_metin, SOLUK).pack(anchor="w", pady=(4, 16))
-    d = tk.Frame(ic, bg="white")
-    d.pack(anchor="e")
+    dugmeler = tk.Frame(ic, bg="white")
+    dugmeler.pack(anchor="e")
 
     def kapat(cevap):
         sonuc["evet"] = cevap
-        p.destroy()
+        pencere.destroy()
 
-    ikincil_buton(d, hayir, lambda: kapat(False)).pack(side="left", padx=(0, 8))
-    ana_buton(d, evet, lambda: kapat(True), renk=HATA, koyu="#7f1d15").pack(side="left")
-    p.bind("<Escape>", lambda e: kapat(False))
-    ortala(p, ust.winfo_toplevel())
-    p.grab_set()
-    p.wait_window()
+    ikincil_buton(dugmeler, hayir, lambda: kapat(False)).pack(side="left", padx=(0, 8))
+    ana_buton(dugmeler, evet, lambda: kapat(True), renk=HATA, koyu="#7f1d15").pack(side="left")
+    pencere.bind("<Escape>", lambda olay: kapat(False))
+    ortala(pencere, ust.winfo_toplevel())
+    pencere.grab_set()
+    pencere.wait_window()
     return sonuc["evet"]

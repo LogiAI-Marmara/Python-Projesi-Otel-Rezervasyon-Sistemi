@@ -98,23 +98,23 @@ def rezervasyonlari_uret(odalar, bugun):
                 giris = son_cikis + timedelta(days=2)
             konaklamalar.append((oda, giris, giris + timedelta(days=2)))
 
-    konaklamalar.sort(key=lambda k: (k[1], k[0].oda_no))
+    konaklamalar.sort(key=lambda konaklama: (konaklama[1], konaklama[0].oda_no))
     rezervasyonlar = []
-    for n, (oda, giris, cikis) in enumerate(konaklamalar, start=1):
-        ad, soyad, tel = MUSTERILER[n % len(MUSTERILER)]   # bazı müşteriler tekrar gelir
-        kisi = 1 + n % oda.kapasite
+    for sayac, (oda, giris, cikis) in enumerate(konaklamalar, start=1):
+        ad, soyad, tel = MUSTERILER[sayac % len(MUSTERILER)]   # bazı müşteriler tekrar gelir
+        kisi = 1 + sayac % oda.kapasite
         ucret = (cikis - giris).days * oda.gecelik_fiyat
-        acik_adres, il, ilce, posta_kodu = ADRESLER[n % len(ADRESLER)]
-        kart_turu, son4 = TEST_KARTLARI[n % 2]
+        acik_adres, il, ilce, posta_kodu = ADRESLER[sayac % len(ADRESLER)]
+        kart_turu, son4 = TEST_KARTLARI[sayac % 2]
         rezervasyonlar.append(Rezervasyon(
-            f"R{n:04d}", ad, soyad, tel, oda.oda_no, giris, cikis, kisi, ucret,
+            f"R{sayac:04d}", ad, soyad, tel, oda.oda_no, giris, cikis, kisi, ucret,
             eposta=eposta_uret(ad, soyad),
             adres={"adres": acik_adres, "il": il, "ilce": ilce, "posta_kodu": posta_kodu, "ulke": "Türkiye"},
-            odeme={"saglayici": SAGLAYICILAR[n % len(SAGLAYICILAR)], "kart_turu": kart_turu,
-                   "son4": son4, "islem_no": f"ISL-{n:08d}"}))
+            odeme={"saglayici": SAGLAYICILAR[sayac % len(SAGLAYICILAR)], "kart_turu": kart_turu,
+                   "son4": son4, "islem_no": f"ISL-{sayac:08d}"}))
 
     # Yoğun günü kapsamayan 5 kaydı iptal et (doluluk %75 kalsın); listeye eşit aralıkla yayılır.
-    adaylar = [r for r in rezervasyonlar if not r.giris <= yogun_gun < r.cikis]
+    adaylar = [rez for rez in rezervasyonlar if not rez.giris <= yogun_gun < rez.cikis]
     aralik = len(adaylar) // 5
     for sira in range(5):
         adaylar[sira * aralik].durum = IPTAL
@@ -122,10 +122,10 @@ def rezervasyonlari_uret(odalar, bugun):
 
 
 def cakisma_yok_mu(rezervasyonlar):
-    aktif = [r for r in rezervasyonlar if r.aktif_mi]
-    for i, a in enumerate(aktif):
-        for b in aktif[i + 1:]:
-            if a.oda_no == b.oda_no and tarihler_cakisiyor_mu(a.giris, a.cikis, b.giris, b.cikis):
+    aktif = [rez for rez in rezervasyonlar if rez.aktif_mi]
+    for i, rez1 in enumerate(aktif):
+        for rez2 in aktif[i + 1:]:
+            if rez1.oda_no == rez2.oda_no and tarihler_cakisiyor_mu(rez1.giris, rez1.cikis, rez2.giris, rez2.cikis):
                 return False
     return True
 
@@ -136,13 +136,13 @@ def main():
     rezervasyonlar = rezervasyonlari_uret(odalar, bugun)
     assert cakisma_yok_mu(rezervasyonlar), "Örnek veride çakışma var!"
 
-    JsonDepo(os.path.join(KLASOR, "odalar.json"), []).kaydet([o.to_dict() for o in odalar])
+    JsonDepo(os.path.join(KLASOR, "odalar.json"), []).kaydet([oda.to_dict() for oda in odalar])
     JsonDepo(os.path.join(KLASOR, "rezervasyonlar.json"), []).kaydet(
-        [r.to_dict() for r in rezervasyonlar])
+        [rez.to_dict() for rez in rezervasyonlar])
     JsonDepo(os.path.join(KLASOR, "admin.json"), {}).kaydet(
         {"kullanici_adi": "admin", "sifre": "admin123"})
 
-    iptal = sum(not r.aktif_mi for r in rezervasyonlar)
+    iptal = sum(not rez.aktif_mi for rez in rezervasyonlar)
     print(f"{len(odalar)} oda, {len(rezervasyonlar)} rezervasyon ({iptal} iptal) yazıldı -> {KLASOR}")
     print(f"Yoğun gün: {(bugun + timedelta(days=3)).strftime('%d.%m.%Y')}")
 

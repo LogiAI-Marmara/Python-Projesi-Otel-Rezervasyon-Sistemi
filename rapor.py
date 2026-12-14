@@ -26,8 +26,8 @@ def excel_raporu_yaz(otel, baslangic, bitis, yol):
     rapor = otel.donem_raporu(baslangic, bitis)          # tarihleri de doğrular (ValueError)
     donem_basi, donem_sonu = donem_coz(baslangic, bitis)
     donemdeki = otel.donemdeki_rezervasyonlar(donem_basi, donem_sonu)
-    donemdeki.sort(key=lambda r: (r.giris, r.rez_no))
-    aktif = [r for r in donemdeki if r.aktif_mi]
+    donemdeki.sort(key=lambda rez: (rez.giris, rez.rez_no))
+    aktif = [rez for rez in donemdeki if rez.aktif_mi]
 
     kitap = Workbook()
     kitap.remove(kitap.active)       # openpyxl'in kendiliğinden açtığı boş sayfa
@@ -74,15 +74,15 @@ def satir_yazi_tipi(sayfa, satir_no, yazi_tipi):
 
 def ozet_sayfasi(kitap, otel, rapor, donemdeki, aktif, donem_basi, donem_sonu):
     son_gun = donem_sonu - timedelta(days=1)
-    toplam_gece = sum(r.gece_sayisi for r in aktif)
-    telefonlar = {r.telefon for r in donemdeki}
+    toplam_gece = sum(rez.gece_sayisi for rez in aktif)
+    telefonlar = {rez.telefon for rez in donemdeki}
 
     en_cok_tip = "-"
     en_cok_sayi = 0
-    for t in rapor["tipler"]:
-        if t["rezervasyon"] > en_cok_sayi:
-            en_cok_tip = t["tip"]
-            en_cok_sayi = t["rezervasyon"]
+    for tip_bilgisi in rapor["tipler"]:
+        if tip_bilgisi["rezervasyon"] > en_cok_sayi:
+            en_cok_tip = tip_bilgisi["tip"]
+            en_cok_sayi = tip_bilgisi["rezervasyon"]
 
     bilgiler = [      # (bilgi, değer, biçim)
         ("Dönem", f"{donem_basi:%d.%m.%Y} – {son_gun:%d.%m.%Y}", "metin"),
@@ -112,9 +112,9 @@ def tip_sayfasi(kitap, otel, rapor):
                 ("Dolu Gece", "sayi", 11), ("Doluluk", "yuzde", 10), ("Gelir", "tl", 14),
                 ("Ort. Gecelik Gelir", "tl", 18)]
     satirlar = []
-    for t in rapor["tipler"]:
-        satirlar.append([t["tip"], t["oda_sayisi"], t["rezervasyon"], t["dolu_gece"],
-                         t["doluluk"] / 100, t["gelir"], bol(t["gelir"], t["dolu_gece"])])
+    for tip_bilgisi in rapor["tipler"]:
+        satirlar.append([tip_bilgisi["tip"], tip_bilgisi["oda_sayisi"], tip_bilgisi["rezervasyon"], tip_bilgisi["dolu_gece"],
+                         tip_bilgisi["doluluk"] / 100, tip_bilgisi["gelir"], bol(tip_bilgisi["gelir"], tip_bilgisi["dolu_gece"])])
     satirlar.append(["Toplam", len(otel.odalar), rapor["aktif"], rapor["dolu_gece"],
                      rapor["doluluk"] / 100, rapor["gelir"], bol(rapor["gelir"], rapor["dolu_gece"])])
     sayfa = sayfa_ekle(kitap, "Oda Tipleri", sutunlar, satirlar)
@@ -127,10 +127,10 @@ def oda_sayfasi(kitap, otel, aktif, donem_basi, donem_sonu):
                 ("Dolu Gece", "sayi", 10), ("Doluluk", "yuzde", 10), ("Gelir", "tl", 13)]
     gun_sayisi = (donem_sonu - donem_basi).days
     satirlar = []
-    for oda in sorted(otel.odalar, key=lambda o: o.oda_no):
-        odanin_rezleri = [r for r in aktif if r.oda_no == oda.oda_no]
-        dolu_gece = sum(kesisen_gece(r.giris, r.cikis, donem_basi, donem_sonu) for r in odanin_rezleri)
-        gelir = sum(gelir_payi(r, donem_basi, donem_sonu) for r in odanin_rezleri)
+    for oda in sorted(otel.odalar, key=lambda oda: oda.oda_no):
+        odanin_rezleri = [rez for rez in aktif if rez.oda_no == oda.oda_no]
+        dolu_gece = sum(kesisen_gece(rez.giris, rez.cikis, donem_basi, donem_sonu) for rez in odanin_rezleri)
+        gelir = sum(gelir_payi(rez, donem_basi, donem_sonu) for rez in odanin_rezleri)
         satirlar.append([oda.oda_no, oda.tip, oda.kapasite, oda.gecelik_fiyat, oda.ozellikler,
                          len(odanin_rezleri), dolu_gece, dolu_gece / gun_sayisi, gelir])
     sayfa_ekle(kitap, "Odalar", sutunlar, satirlar)
@@ -143,18 +143,18 @@ def rezervasyon_sayfasi(kitap, otel, donemdeki):
                 ("Durum", "metin", 11), ("Sağlayıcı", "metin", 10), ("Kart", "metin", 18),
                 ("İşlem No", "metin", 13), ("Fatura İli", "metin", 12), ("Not", "metin", 30)]
     satirlar = []
-    for r in donemdeki:
-        odeme = r.odeme or {}        # eski kayıtlarda ödeme bilgisi yok (None)
+    for rez in donemdeki:
+        odeme = rez.odeme or {}        # eski kayıtlarda ödeme bilgisi yok (None)
         kart = ""
         if odeme.get("son4"):
             kart = f"{odeme.get('kart_turu', '')} •••• {odeme['son4']}"
-        satirlar.append([r.rez_no, f"{r.ad} {r.soyad}", r.telefon, r.eposta, r.oda_no,
-                         otel.oda_tipi_bul(r.oda_no), r.giris, r.cikis, r.gece_sayisi, r.kisi_sayisi,
-                         r.toplam_ucret, otel.durum_metni(r), odeme.get("saglayici", ""), kart,
-                         odeme.get("islem_no", ""), r.adres.get("il", ""), r.notu])
+        satirlar.append([rez.rez_no, f"{rez.ad} {rez.soyad}", rez.telefon, rez.eposta, rez.oda_no,
+                         otel.oda_tipi_bul(rez.oda_no), rez.giris, rez.cikis, rez.gece_sayisi, rez.kisi_sayisi,
+                         rez.toplam_ucret, otel.durum_metni(rez), odeme.get("saglayici", ""), kart,
+                         odeme.get("islem_no", ""), rez.adres.get("il", ""), rez.notu])
     sayfa = sayfa_ekle(kitap, "Rezervasyonlar", sutunlar, satirlar)
-    for satir_no, r in enumerate(donemdeki, start=2):
-        if not r.aktif_mi:
+    for satir_no, rez in enumerate(donemdeki, start=2):
+        if not rez.aktif_mi:
             satir_yazi_tipi(sayfa, satir_no, GRI)
 
 
@@ -174,19 +174,19 @@ def musteri_sayfasi(kitap, donemdeki):
     sutunlar = [("Ad Soyad", "metin", 22), ("Telefon", "metin", 13), ("E-posta", "metin", 28),
                 ("Rezervasyon", "sayi", 12), ("İptal", "sayi", 8), ("Toplam Harcama", "tl", 15)]
     musteriler = {}      # telefon -> müşterinin toplamları
-    for r in donemdeki:
-        if r.telefon not in musteriler:
-            musteriler[r.telefon] = {"ad": f"{r.ad} {r.soyad}", "eposta": r.eposta,
+    for rez in donemdeki:
+        if rez.telefon not in musteriler:
+            musteriler[rez.telefon] = {"ad": f"{rez.ad} {rez.soyad}", "eposta": rez.eposta,
                                      "rezervasyon": 0, "iptal": 0, "harcama": 0}
-        m = musteriler[r.telefon]
-        m["rezervasyon"] += 1
-        if r.aktif_mi:
-            m["harcama"] += r.toplam_ucret
+        musteri = musteriler[rez.telefon]
+        musteri["rezervasyon"] += 1
+        if rez.aktif_mi:
+            musteri["harcama"] += rez.toplam_ucret
         else:
-            m["iptal"] += 1
+            musteri["iptal"] += 1
 
     satirlar = []
-    for telefon, m in musteriler.items():
-        satirlar.append([m["ad"], telefon, m["eposta"], m["rezervasyon"], m["iptal"], m["harcama"]])
+    for telefon, musteri in musteriler.items():
+        satirlar.append([musteri["ad"], telefon, musteri["eposta"], musteri["rezervasyon"], musteri["iptal"], musteri["harcama"]])
     satirlar.sort(key=lambda satir: (-satir[5], satir[0]))      # çok harcayan üstte, eşitse ada göre
     sayfa_ekle(kitap, "Müşteriler", sutunlar, satirlar)
