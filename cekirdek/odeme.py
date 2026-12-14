@@ -6,7 +6,7 @@ dışarıya sadece kart türü, son 4 hane ve işlem numarası verilir.
 import uuid
 from datetime import date
 
-from modeller import AlanHatasi
+from .modeller import AlanHatasi
 
 SAGLAYICILAR = ["iyzico", "PayTR", "Param", "Sipay", "Stripe"]  # hepsi taklit edilir, gerçek ödeme yok
 

@@ -9,7 +9,7 @@ Sunumlar 14.12.2026'da başlıyor. Kullanıcıyla Türkçe, kısa konuş.
   Gereksiz soyutlama, yeni kütüphane, süs ekleme. Çalışma mantığını değiştirme; kodu çok
   sadeleştirecek küçük bir davranış değişikliği varsa önce kullanıcıya sor.
 - **Ne yaptığını açıklayarak ilerle.** Toplu, gizli yama betikleri yerine görünür, adım adım düzenleme yap.
-- **Katmanlar:** arayüz (`arayuz/`) kontrol yapmaz, `Otel` (`otel.py`) metotlarını çağırır.
+- **Katmanlar:** arayüz (`arayuz/`) kontrol yapmaz, `Otel` (`cekirdek/otel.py`) metotlarını çağırır.
   Bütün kurallar `Otel`'dedir; hata `ValueError`, kutuya aitse `AlanHatasi(mesaj, alan)`.
 - **Testler:** `python -m unittest discover -s tests` (37 test). `tests/` hocaya teslim edilmeyecek,
   belgelerde testten "teslim edilen dosya" gibi bahsetme.

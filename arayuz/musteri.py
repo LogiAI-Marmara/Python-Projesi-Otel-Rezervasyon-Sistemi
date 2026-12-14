@@ -8,9 +8,9 @@ import tkinter as tk
 from datetime import timedelta
 from tkinter import ttk
 
-from modeller import ODA_TIPLERI, AlanHatasi
-from odeme import SAGLAYICILAR, kart_turu_bul, luhn_gecerli
-from otel import tarih_coz, ucret_hesapla
+from cekirdek.modeller import ODA_TIPLERI, AlanHatasi
+from cekirdek.odeme import SAGLAYICILAR, kart_turu_bul, luhn_gecerli
+from cekirdek.otel import tarih_coz, ucret_hesapla
 
 from . import stil
 

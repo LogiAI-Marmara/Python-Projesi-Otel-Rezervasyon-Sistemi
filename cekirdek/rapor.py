@@ -12,7 +12,7 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from otel import bol, donem_coz, gelir_payi, kesisen_gece
+from .otel import bol, donem_coz, gelir_payi, kesisen_gece
 
 # Sütun biçimi -> Excel sayı biçimi
 BICIMLER = {"metin": "General", "sayi": "0", "tl": '#,##0 "TL"', "yuzde": "0.0%",

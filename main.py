@@ -2,7 +2,7 @@
 import os
 
 from arayuz.uygulama import Uygulama
-from otel import Otel
+from cekirdek.otel import Otel
 
 VERI_KLASORU = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 

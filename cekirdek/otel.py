@@ -10,9 +10,9 @@ import re
 from collections import Counter
 from datetime import date, datetime, timedelta
 
-from depo import JsonDepo
-from modeller import AKTIF, IPTAL, ODA_TIPLERI, AlanHatasi, Oda, Rezervasyon
-from odeme import Odeme
+from .depo import JsonDepo
+from .modeller import AKTIF, IPTAL, ODA_TIPLERI, AlanHatasi, Oda, Rezervasyon
+from .odeme import Odeme
 
 TARIH_BICIMI = "%d.%m.%Y"   # arayüzde GG.AA.YYYY
 EPOSTA_DESENI = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")   # ad@alan.uzanti

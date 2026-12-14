@@ -12,11 +12,11 @@ from openpyxl import load_workbook
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from depo import JsonDepo  # noqa: E402
-from modeller import AlanHatasi, Rezervasyon  # noqa: E402
-from odeme import Odeme, kart_turu_bul, luhn_gecerli  # noqa: E402
-from otel import Otel, kesisen_gece, tarihler_cakisiyor_mu, ucret_hesapla  # noqa: E402
-from rapor import excel_raporu_yaz  # noqa: E402
+from cekirdek.depo import JsonDepo  # noqa: E402
+from cekirdek.modeller import AlanHatasi, Rezervasyon  # noqa: E402
+from cekirdek.odeme import Odeme, kart_turu_bul, luhn_gecerli  # noqa: E402
+from cekirdek.otel import Otel, kesisen_gece, tarihler_cakisiyor_mu, ucret_hesapla  # noqa: E402
+from cekirdek.rapor import excel_raporu_yaz  # noqa: E402
 
 BUGUN = date(2026, 11, 1)
 ADRES = {"adres": "Caferağa Mah. Moda Cad. No:10 D:3", "il": "İstanbul", "ilce": "Kadıköy", "posta_kodu": "34710", "ulke": "Türkiye"}

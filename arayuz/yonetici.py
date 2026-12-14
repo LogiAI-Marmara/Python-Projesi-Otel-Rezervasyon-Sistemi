@@ -10,8 +10,8 @@ from collections import Counter
 from datetime import datetime
 from tkinter import filedialog, messagebox, ttk
 
-from modeller import ODA_TIPLERI
-from otel import kucuk_harf, tarih_coz
+from cekirdek.modeller import ODA_TIPLERI
+from cekirdek.otel import kucuk_harf, tarih_coz
 
 from . import stil
 
@@ -574,7 +574,7 @@ class RaporlarSekmesi(ttk.Frame):
     def _excel(self):
         # Burada içe aktarılır: openpyxl kurulu olmayan bilgisayarda da program açılsın.
         try:
-            from rapor import excel_raporu_yaz
+            from cekirdek.rapor import excel_raporu_yaz
         except ImportError:
             self.panel.mesaj("Excel için openpyxl gerekli: python -m pip install openpyxl", hata=True)
             return

@@ -14,11 +14,11 @@ Kurulu değilse program yine açılır; yalnızca "Excel'e Aktar" düğmesi kuru
 
 ## Dosyalar
 
-- `modeller.py` – Oda, Rezervasyon (to_dict / from_dict)
-- `depo.py` – JsonDepo: JSON okuma/yazma (bozuk/eksik dosya kontrolü, güvenli yazma)
-- `odeme.py` – Odeme: BIN ile kart türü, Luhn, son kullanma/CVV kontrolü, sahte ödeme
-- `otel.py` – Otel: çakışma, uygun oda arama, ücret, rezervasyon ve oda işlemleri, istatistik
-- `rapor.py` – Raporlar sekmesindeki "Excel'e Aktar": 6 sayfalık dönem raporu (Özet, Oda Tipleri, Odalar, Rezervasyonlar, Günlük Doluluk, Müşteriler)
+- `cekirdek/modeller.py` – Oda, Rezervasyon (to_dict / from_dict)
+- `cekirdek/depo.py` – JsonDepo: JSON okuma/yazma (bozuk/eksik dosya kontrolü, güvenli yazma)
+- `cekirdek/odeme.py` – Odeme: BIN ile kart türü, Luhn, son kullanma/CVV kontrolü, sahte ödeme
+- `cekirdek/otel.py` – Otel: çakışma, uygun oda arama, ücret, rezervasyon ve oda işlemleri, istatistik
+- `cekirdek/rapor.py` – Raporlar sekmesindeki "Excel'e Aktar": 6 sayfalık dönem raporu (Özet, Oda Tipleri, Odalar, Rezervasyonlar, Günlük Doluluk, Müşteriler)
 - `requirements.txt` – gereken ek paket (`openpyxl`)
 - `ornek_veri.py` – `data/` altındaki örnek JSON dosyalarını üretir
 

@@ -14,10 +14,10 @@ import os
 import sys
 from datetime import date, timedelta
 
-from depo import JsonDepo
-from modeller import IPTAL, Oda, Rezervasyon
-from odeme import SAGLAYICILAR
-from otel import tarih_coz, tarihler_cakisiyor_mu
+from cekirdek.depo import JsonDepo
+from cekirdek.modeller import IPTAL, Oda, Rezervasyon
+from cekirdek.odeme import SAGLAYICILAR
+from cekirdek.otel import tarih_coz, tarihler_cakisiyor_mu
 
 KLASOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
