@@ -1,8 +1,8 @@
 # Sunum planı (3 kişi)
 
-Grup: 1. kişi Efe Özan, 2. kişi Can Muhammed Dizbay, 3. kişi İsmail Efe Terlemez.
+Konuşma sırası: **1. Can → 2. İsmail → 3. Efe**.
 
-Sıra: **3. kişi → 1. kişi → 2. kişi**. Her slaydın konuşma notunun başında kimin anlattığı yazıyor.
+Her slaydın konuşma notunun başında kimin anlattığı yazıyor.
 Hoca kodu kime sorarsa o kişi kendi dosyalarını açıp anlatır.
 
 `otel.py` üçünde de var. Herkes şu kuralı bilsin: iki tarih aralığı
@@ -10,7 +10,7 @@ Hoca kodu kime sorarsa o kişi kendi dosyalarını açıp anlatır.
 
 ---
 
-## 3. kişi – İsmail Efe Terlemez: Genel yapı ve veri (slayt 1–7)
+## 1. Can Muhammed Dizbay: Genel yapı ve veri (slayt 1–7) – en kolay
 
 Slaytlar: kapak, problem, kullanıcılar, teknolojiler, katmanlar, sınıflar, verinin saklanması.
 
@@ -29,7 +29,7 @@ Sorulabilir:
 - Kalıtım nerede? `AlanHatasi(ValueError)`, `MetinAlani(Alan)`.
 - Program kapanınca veri gider mi? Hayır, her işlemden sonra JSON'a yazılır.
 
-## 1. kişi – Efe Özan: Müşteri tarafı (slayt 8–11 + canlı gösterimin ilk 4 adımı)
+## 2. İsmail Efe Terlemez: Müşteri tarafı (slayt 8–11 + canlı gösterimin ilk 4 adımı) – en zor
 
 Slaytlar: 5 adımlı rezervasyon, tarih çakışması, uygunluk akış şeması, hatalı girişler.
 
@@ -50,7 +50,7 @@ Sorulabilir:
 
 Canlı gösterim: hatalı tarih gir → rezervasyon yap → aynı tarihte oda listede çıkmıyor → iptal et → oda tekrar çıkıyor.
 
-## 2. kişi – Can Muhammed Dizbay: Yönetici tarafı (slayt 12–16 + canlı gösterimin son 2 adımı)
+## 3. Efe Özan: Yönetici tarafı (slayt 12–16 + canlı gösterimin son 2 adımı) – orta
 
 Slaytlar: yönetici sekmeleri, doluluk oranı, test senaryoları, sınırlar, canlı gösterim.
 
